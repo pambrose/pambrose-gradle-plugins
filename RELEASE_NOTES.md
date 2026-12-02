@@ -5,6 +5,26 @@ see [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
+## Unreleased
+
+A build-tooling and release-automation release.
+
+**Highlights**
+
+- The Kotlin Gradle Plugin bumped to 2.5.0 (was 2.4.21) and the Gradle
+  wrapper to 9.9.3 (was 9.9.2).
+- `make release` gates, builds, tests, and publishes the version in
+  `gradle.properties` to Maven Central after asking, then tags HEAD and pushes
+  the tag. Its gate, `make release-check`, publishes nothing and can be run on
+  its own.
+
+**Upgrade notes**
+
+- None. The `kotest-runner-junit5` and `logback-classic` defaults that
+  `TestingPlugin` injects are unchanged at 6.2.7 and 1.6.8.
+
+---
+
 ## v1.1.10 — 2026-11-23
 
 A dependency-refresh and build-tooling release.

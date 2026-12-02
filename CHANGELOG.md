@@ -12,7 +12,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A `make release-tag` target that tags HEAD with the version and pushes the tag. `make release` runs it after publishing.
 
 ### Changed
-- Upgraded the Gradle wrapper to 9.9.3.
+- Upgraded the Gradle wrapper to 9.9.3 and the Kotlin Gradle Plugin to 2.5.0. The `kotest-runner-junit5` and `logback-classic` defaults that `TestingPlugin` injects are unchanged at 6.2.7 and 1.6.8.
+- Every `kotlin("jvm")` GradleRunner fixture in `TestingPluginTest` and `KotlinterPluginTest` now applies 2.5.0, so the functional tests exercise the Kotlin version the project builds with.
 
 ## [1.1.10] - 2026-11-23
 
