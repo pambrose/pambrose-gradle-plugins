@@ -4,16 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] - Unreleased
 
 ### Added
-- A `make release` target that gates, builds, tests, publishes the version in `gradle.properties` to Maven Central after asking, then tags HEAD with it and pushes the tag. It ends by printing the `gh release create` command for the GitHub release.
-- A `make release-check` target, the gate `make release` runs first, which publishes nothing. It fails unless the checkout is a clean `master` that matches `origin/master` and every CI check and required job passed for HEAD. The version must be final and not yet on Maven Central, and CHANGELOG.md and RELEASE_NOTES.md must have dated sections for it. README.md and llms.txt must name it and no longer name the previous version where the release steps bump it.
-- A `make release-tag` target that tags HEAD with the version and pushes the tag. `make release` runs it after publishing.
+- A `make release` target that gates, builds, tests, publishes the version in `gradle.properties` to Maven Central after asking, then tags HEAD with it and pushes the tag. It ends by printing the `gh release create` command for the GitHub release (#45).
+- A `make release-check` target, the gate `make release` runs first, which publishes nothing. It fails unless the checkout is a clean `master` that matches `origin/master` and every CI check and required job passed for HEAD. The version must be final and not yet on Maven Central, and CHANGELOG.md and RELEASE_NOTES.md must have dated sections for it. README.md and llms.txt must name it and no longer name the previous version where the release steps bump it (#45).
+- A `make release-tag` target that tags HEAD with the version and pushes the tag. `make release` runs it after publishing (#45).
 
 ### Changed
-- Upgraded the Gradle wrapper to 9.9.3 and the Kotlin Gradle Plugin to 2.5.0. The `kotest-runner-junit5` and `logback-classic` defaults that `TestingPlugin` injects are unchanged at 6.2.7 and 1.6.8.
-- Every `kotlin("jvm")` GradleRunner fixture in `TestingPluginTest` and `KotlinterPluginTest` now applies 2.5.0, so the functional tests exercise the Kotlin version the project builds with.
+- `com.pambrose.kotlinter` now applies kotlinter 6.0.0 (1.1.10 applied 5.7.0), the first kotlinter release built on ktlint 2.0. ktlint 2.0 adds rules, among them KDoc comment formatting and `call-expression-wrapping`, so `lintKotlin` can report violations that ktlint 1.x passed; `formatKotlin` corrects most of them. The `plain` report's summary is now a table; the `checkstyle` report's format is unchanged. #48 bumped kotlinter to 5.7.1 before 6.0.0 was released.
+- All four plugins ship in one artifact, so applying any `com.pambrose.*` plugin puts kotlinter 6.0.0 and the Kotlin Gradle Plugin 2.5.0 on the build classpath. Gradle resolves an older `org.jmailen.kotlinter` or `kotlin("jvm")` version that the same `plugins {}` block requests up to these.
+- Upgraded the Gradle wrapper to 9.9.4, the Kotlin Gradle Plugin to 2.5.0, and Dokka to 2.3.1 (#45, #47). The `kotest-runner-junit5` and `logback-classic` defaults that `TestingPlugin` injects are unchanged at 6.2.7 and 1.6.8.
+- Every `kotlin("jvm")` GradleRunner fixture in `TestingPluginTest` and `KotlinterPluginTest` now applies 2.5.0, so the functional tests exercise the Kotlin version the project builds with (#47).
+- Bumped `zizmorcore/zizmor-action` to 0.9.2 in the zizmor workflow, which now runs zizmor 1.33.1 (#46).
 
 ## [1.1.10] - 2026-11-23
 
@@ -270,7 +273,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Initial Gradle plugin project structure with multiple plugins and configuration files.
 - Project renamed from `common-gradle` to `gradle-plugins`.
 
-[Unreleased]: https://github.com/pambrose/pambrose-gradle-plugins/compare/1.1.10...HEAD
+[Unreleased]: https://github.com/pambrose/pambrose-gradle-plugins/compare/1.2.0...HEAD
+[1.2.0]: https://github.com/pambrose/pambrose-gradle-plugins/compare/1.1.10...1.2.0
 [1.1.10]: https://github.com/pambrose/pambrose-gradle-plugins/compare/1.1.9...1.1.10
 [1.1.9]: https://github.com/pambrose/pambrose-gradle-plugins/compare/1.1.8...1.1.9
 [1.1.8]: https://github.com/pambrose/pambrose-gradle-plugins/compare/1.1.7...1.1.8
