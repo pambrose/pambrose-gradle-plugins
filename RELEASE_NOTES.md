@@ -5,22 +5,40 @@ see [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-## Unreleased
+## v1.2.0 — Unreleased
 
-A build-tooling and release-automation release.
+A ktlint 2.0 release. `com.pambrose.kotlinter` moves to kotlinter 6.0.0, the
+first kotlinter built on ktlint 2.0, and the build moves to Kotlin 2.5.0 and
+Gradle 9.9.4.
 
 **Highlights**
 
-- The Kotlin Gradle Plugin bumped to 2.5.0 (was 2.4.21) and the Gradle
-  wrapper to 9.9.3 (was 9.9.2).
+- `com.pambrose.kotlinter` applies kotlinter 6.0.0 (was 5.7.0), and with it
+  ktlint 2.0.
+- The Kotlin Gradle Plugin bumped to 2.5.0 (was 2.4.21), the Gradle wrapper
+  to 9.9.4 (was 9.9.2), and Dokka to 2.3.1 (was 2.3.0).
 - `make release` gates, builds, tests, and publishes the version in
   `gradle.properties` to Maven Central after asking, then tags HEAD and pushes
   the tag. Its gate, `make release-check`, publishes nothing and can be run on
   its own.
+- The zizmor workflow moved to `zizmorcore/zizmor-action` 0.9.2 (was 0.8.1),
+  which runs zizmor 1.33.1.
 
 **Upgrade notes**
 
-- None. The `kotest-runner-junit5` and `logback-classic` defaults that
+- `KotlinterPlugin` now brings in ktlint 2.0, which adds rules such as KDoc
+  comment formatting and `call-expression-wrapping`. If `lintKotlin` starts
+  failing after the upgrade, run `./gradlew formatKotlin`. On this
+  repository's own sources, ktlint 2.0 reported the same violations as
+  ktlint 1.x. To stay on ktlint 1.x, keep these plugins at 1.1.10.
+- The `plain` lint report's summary is now a table, so a script that parses
+  it may need updating. The `checkstyle` report's format is unchanged.
+- Applying any `com.pambrose.*` plugin puts kotlinter 6.0.0 and the Kotlin
+  Gradle Plugin 2.5.0 on the build classpath, because all four plugins ship
+  in one artifact. Gradle resolves an older `org.jmailen.kotlinter` or
+  `kotlin("jvm")` version requested in the same `plugins {}` block up to
+  these.
+- The `kotest-runner-junit5` and `logback-classic` defaults that
   `TestingPlugin` injects are unchanged at 6.2.7 and 1.6.8.
 
 ---
