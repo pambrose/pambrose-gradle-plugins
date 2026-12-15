@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.2.0] - Unreleased
+## [1.2.0] - 2026-12-15
 
 ### Added
 - A `make release` target that gates, builds, tests, publishes the version in `gradle.properties` to Maven Central after asking, then tags HEAD with it and pushes the tag. It ends by printing the `gh release create` command for the GitHub release (#45).
