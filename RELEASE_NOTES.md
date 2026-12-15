@@ -5,7 +5,7 @@ see [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-## v1.2.0 — Unreleased
+## v1.2.0 — 2026-12-15
 
 A ktlint 2.0 release. `com.pambrose.kotlinter` moves to kotlinter 6.0.0, the
 first kotlinter built on ktlint 2.0, and the build moves to Kotlin 2.5.0 and
