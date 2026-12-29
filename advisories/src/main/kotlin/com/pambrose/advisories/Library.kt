@@ -9,6 +9,12 @@ internal data class Library(
   /** The coordinates without the version, `group:name`. */
   val id: String get() = "$group:$name"
 
+  /**
+   * The multiplatform library that this is the JVM module of, if its name says so. Advisories usually name that one,
+   * and a build can ship the JVM module alone.
+   */
+  val multiplatform: Library? get() = if (name.endsWith("-jvm")) copy(name = name.removeSuffix("-jvm")) else null
+
   override fun toString() = "$id:$version"
 
   companion object {

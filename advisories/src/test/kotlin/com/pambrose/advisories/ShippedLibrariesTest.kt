@@ -3,6 +3,7 @@ package com.pambrose.advisories
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 
 class ShippedLibrariesTest : StringSpec() {
   init {
@@ -56,6 +57,29 @@ class ShippedLibrariesTest : StringSpec() {
       project.runner("shippedLibraries").build()
 
       project.shipped("multi") shouldContain ":multi com.example:direct:1.0\n"
+    }
+
+    "lists a multiplatform module's JVM libraries whatever its JVM target is called, but not the tests'" {
+      val project = project("")
+      project.library("com.example:test:1.0")
+      project.module(
+        ":multi",
+        """
+        plugins { kotlin("multiplatform") version "2.5.0" }
+        kotlin {
+          jvm("desktop")
+          sourceSets.commonMain.dependencies { implementation("com.example:direct:1.0") }
+          sourceSets.commonTest.dependencies { implementation("com.example:test:1.0") }
+        }
+        """.trimIndent(),
+      )
+
+      project.runner("shippedLibraries").build()
+
+      project.shipped("multi").run {
+        this shouldContain ":multi com.example:direct:1.0\n"
+        this shouldNotContain "com.example:test"
+      }
     }
 
     "writes an empty file for a project that ships nothing" {

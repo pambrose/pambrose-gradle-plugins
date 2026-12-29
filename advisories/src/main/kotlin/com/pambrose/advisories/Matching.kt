@@ -57,10 +57,11 @@ internal fun names(
   library: Library,
   repository: String? = null,
 ): Answer {
+  val ours = listOfNotNull(library, library.multiplatform).flatMap { listOf(it.id, it.name, it.group) }
   val answers =
     packageName.orEmpty().split(",").map { it.trim() }.map { name ->
       when {
-        listOf(library.id, library.name, library.group).any { it.equals(name, ignoreCase = true) } -> Answer.YES
+        ours.any { it.equals(name, ignoreCase = true) } -> Answer.YES
         name.equals(repository?.substringAfter('/'), ignoreCase = true) -> Answer.UNREADABLE
         OTHER_LIBRARY.matches(name) -> Answer.NO
         else -> Answer.UNREADABLE

@@ -1,6 +1,7 @@
 package com.pambrose.advisories
 
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -55,7 +56,25 @@ class RepositoryListTest : StringSpec() {
       list.repositoriesFor(Library("org.apache.commons", "commons-new", "1")) shouldBe null
       list.repositoriesFor(Library("io.netty", "netty-handler", "4")) shouldBe
         listOf("netty/netty", "netty/netty-tcnative")
-      list.repositoriesFor(Library("com.helger", "anything", "1")) shouldBe emptyList()
+      list.repositoriesFor(Library("org.ow2.asm", "asm", "9")) shouldBe emptyList()
+    }
+
+    "the bundled list has no entry for a group that several projects publish, so its other libraries stop the check" {
+      val list = RepositoryList.bundled()
+      fun lookUp(id: String) = list.repositoriesFor(Library.parse("$id:1"))
+
+      lookUp("com.fasterxml.jackson.dataformat:jackson-dataformat-xml") shouldBe
+        listOf("FasterXML/jackson-dataformat-xml")
+      lookUp("commons-logging:commons-logging") shouldBe listOf("apache/commons-logging")
+      listOf(
+        "com.fasterxml.jackson.dataformat:jackson-dataformat-cbor",
+        "com.fasterxml.jackson.module:jackson-module-scala_3",
+        "com.auth0:jwks-rsa",
+        "com.helger:ph-css",
+        "io.micrometer:micrometer-tracing",
+        "org.kohsuke:libpam4j",
+        "org.webjars.npm:react",
+      ).forEach { withClue(it) { lookUp(it) shouldBe null } }
     }
   }
 }

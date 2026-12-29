@@ -167,6 +167,23 @@ class AdvisoriesPluginTest : StringSpec() {
       Build().apply { projectAdvisories(advisory(ID, "< 1.1", "1.1")) }
         .fail("-Dorg.gradle.configureondemand=true") shouldContain "com.example:lib:1.0 (:app)"
     }
+
+    "fails when configure on demand leaves a project out, which running the task by its path does" {
+      val build = Build()
+      build.project.build(
+        """
+        plugins {
+          `java-library`
+          id("com.pambrose.advisories")
+        }
+        advisories { repository("com.example", "example/lib") }
+        dependencies { implementation("com.example:core:1.0") }
+        """.trimIndent(),
+      )
+
+      build.project.runner(":advisories", "-Padvisories.gh=${build.gh}", "-Dorg.gradle.configureondemand=true")
+        .buildAndFail().output shouldContain "Gradle hasn't configured :app, so there is no telling what it ships"
+    }
   }
 
   /**

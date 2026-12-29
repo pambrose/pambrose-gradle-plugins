@@ -58,7 +58,7 @@ internal class Version private constructor(
     // Release markers, the platform a library is built for, and build dates
     private val NO_DIFFERENCE = Regex("""(?<![a-z])(final|ga|release|android|jre\d*|jdk\d*(on)?|v\d{6,})(?![a-z\d])""")
 
-    // A whole version: numbers and perhaps a qualifier, which only a stage such as alpha1 can follow without a separator.
+    // A whole version: numbers and perhaps a qualifier, which needs a separator unless it is a stage such as alpha1.
     // Not a range (1.0-2.0, 1.0-to-2.0) or a wildcard (4.x).
     private val WHOLE =
       Regex(

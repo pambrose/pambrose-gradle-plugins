@@ -163,6 +163,14 @@ class MatchingTest : StringSpec() {
       checkName("com.auth0:java-jwt (all), org.postgresql:postgresql", YES)
     }
 
+    "a multiplatform library's advisories are for its JVM module too" {
+      val jvm = Library("io.ktor", "ktor-server-cio-jvm", "3.0.0")
+      listOf("io.ktor:ktor-server-cio", "ktor-server-cio", "io.ktor:ktor-server-cio-jvm").forEach {
+        withClue(it) { names(it, jvm) shouldBe YES }
+      }
+      names("io.ktor:ktor-server", jvm) shouldBe NO
+    }
+
     "knows another library's name" {
       checkName("org.postgresql:other", NO)
       checkName("com.other:postgresql", NO)

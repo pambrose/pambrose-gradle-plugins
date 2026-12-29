@@ -49,7 +49,7 @@ internal class AdvisoryCheck(
       }
 
     val matches =
-      (inDatabase + notRuledOut(inProjects, inDatabase))
+      (inDatabase + settled(inProjects, inDatabase))
         .groupBy { it.key }
         .map { (_, same) -> merge(same, shipped.getValue(same.first().library)) }
         .sortedWith(
@@ -83,14 +83,18 @@ internal class AdvisoryCheck(
 
   // GitHub has already compared the versions, so an advisory it returns always applies to something
   private fun databaseFindings(libraries: Set<Library>): List<Finding> =
-    github.databaseAdvisories(libraries).filterNot { it.withdrawn }.flatMap { advisory ->
-      val named = libraries.filter { advisory.covers(it) }
-      if (named.isEmpty())
-        throw IncompleteCheckException("GitHub returned ${advisory.id}, which names none of the libraries asked about")
-      named.mapNotNull { find(it, advisory) }.ifEmpty {
-        named.map { Finding(it, advisory, fixedIn(it, advisory.packages), RANGE_UNREAD) }
+    github.databaseAdvisories(libraries + libraries.mapNotNull { it.multiplatform })
+      .filterNot { it.withdrawn }
+      .flatMap { advisory ->
+        val named = libraries.filter { advisory.covers(it) }
+        if (named.isEmpty())
+          throw IncompleteCheckException(
+            "GitHub returned ${advisory.id}, which names none of the libraries asked about",
+          )
+        named.mapNotNull { find(it, advisory) }.ifEmpty {
+          named.map { Finding(it, advisory, fixedIn(it, advisory.packages), RANGE_UNREAD) }
+        }
       }
-    }
 
   /** What [advisory] says about [library], or null when it certainly doesn't apply. */
   private fun find(
@@ -116,18 +120,24 @@ internal class AdvisoryCheck(
     return Finding(library, advisory, fixedIn(library, certain.map { it.first }), certain.first().second)
   }
 
-  /** Without those that the database, asked about the same library, says don't affect its version. */
-  private fun notRuledOut(
+  /**
+   * [inProjects] without those that the database, asked about the same library, says don't affect its version. The
+   * others get the database's severity when that is higher.
+   */
+  private fun settled(
     inProjects: List<Finding>,
     inDatabase: List<Finding>,
   ): List<Finding> {
     val known = inDatabase.map { it.key }.toSet()
     val unknown = inProjects.filter { it.key !in known }.map { it.advisory.id }.distinct()
     val entries = concurrently(unknown) { github.databaseAdvisory(it) }
-    return inProjects.filterNot { finding ->
-      val entry = entries[finding.advisory.id]
-      finding.key !in known && entry != null && entry.reviewed && !entry.withdrawn &&
-        entry.covers(finding.library) && find(finding.library, entry) == null
+    return inProjects.mapNotNull { finding ->
+      val entry = entries[finding.advisory.id]?.takeUnless { it.withdrawn }
+      when {
+        finding.key in known || entry == null -> finding
+        entry.reviewed && entry.covers(finding.library) && find(finding.library, entry) == null -> null
+        else -> finding.withSeverity(maxOf(finding.advisory.severity, entry.severity))
+      }
     }
   }
 
@@ -152,6 +162,8 @@ internal class AdvisoryCheck(
     val note: String?,
   ) {
     val key = library to advisory.id
+
+    fun withSeverity(severity: Severity) = Finding(library, advisory.copy(severity = severity), fixedIn, note)
   }
 
   private companion object {

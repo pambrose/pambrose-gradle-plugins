@@ -92,6 +92,27 @@ class AdvisoryCheckTest : StringSpec() {
       verify(exactly = 0) { github.databaseAdvisory(any()) }
     }
 
+    "the database's severity counts even when its entry is for another library" {
+      val github = github(project = listOf(advisory("GHSA-1", JACKSON.id, "< 99", severity = Severity.LOW)))
+      every { github.databaseAdvisory("GHSA-1") } returns
+        advisory("GHSA-1", "tools.jackson.core:jackson-core", "< 3.1").copy(reviewed = true)
+
+      check(github, JACKSON).failing.map { it.advisory.severity } shouldBe listOf(Severity.HIGH)
+    }
+
+    "asks the database about a multiplatform library by both its names" {
+      val jvm = Library("com.fasterxml.jackson.core", "thing-jvm", "1.0")
+      val root = jvm.copy(name = "thing")
+      val github = github()
+      every { github.databaseAdvisories(match { it.containsAll(listOf(jvm, root)) }) } returns
+        listOf(advisory("GHSA-1", root.id, "< 2"))
+
+      check(github, jvm).run {
+        failing.map { it.library } shouldBe listOf(jvm)
+        this.libraries shouldBe 1
+      }
+    }
+
     "a low or medium advisory with no fixed version is listed, and any other fails" {
       fun result(
         severity: Severity,
