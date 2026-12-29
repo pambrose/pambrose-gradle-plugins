@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `com.pambrose.advisories`, a plugin that checks the libraries a build ships against security advisories. Applied once in the root project, it adds an `advisories` task that reads GitHub's advisory database and the advisories each library's own repository publishes, through `gh`. The task fails when an advisory applies, unless it is low or medium and has no fixed version, and when the check can't be completed. The `advisories` extension ignores an advisory with a reason, names the repository of a library the plugin doesn't know, leaves out a project, or adds a library to check.
+- `com.pambrose:pambrose-advisories-plugin`, the artifact with that plugin. It is separate and has no dependencies, so applying the plugin doesn't change the Kotlin version of the build. Both artifacts are released together at the same version.
+
+### Changed
+- `make release-check` refuses a version that either artifact already has on Maven Central, and `make release` names both before it publishes.
+
 ## [1.2.0] - 2026-12-15
 
 ### Added

@@ -5,12 +5,13 @@ This file provides guidance to AI coding agents when working with code in this r
 ## Project Overview
 
 A multi-plugin Gradle convention plugin project built with Kotlin DSL. These plugins are consumed by other
-Gradle projects to share common build configuration. Distributed via Maven Central (`com.pambrose:pambrose-gradle-plugins`).
+Gradle projects to share common build configuration. Distributed via Maven Central in two artifacts,
+`com.pambrose:pambrose-gradle-plugins` and `com.pambrose:pambrose-advisories-plugin`.
 
 ## Architecture
 
-All plugins live in `src/main/kotlin/com/pambrose/`, each implementing `Plugin<Project>`. Plugins are
-registered in the `gradlePlugin` block of `build.gradle.kts` using a `plugin()` helper function that
+All plugins but `com.pambrose.advisories` live in `src/main/kotlin/com/pambrose/`, each implementing
+`Plugin<Project>`. Plugins are registered in the `gradlePlugin` block of `build.gradle.kts` using a `plugin()` helper function that
 auto-derives the plugin ID (`com.pambrose.<id>`) and implementation class (`com.pambrose.<Name>`) from
 the arguments.
 
@@ -22,6 +23,35 @@ the arguments.
 | `com.pambrose.publishing`      | `PublishingPlugin`     | Sets up `maven-publish` with sources JAR and a Maven publication           |
 | `com.pambrose.envvar`          | `EnvVarPlugin`         | Loads env vars from `.env` into `JavaExec` and `Test` tasks |
 | `com.pambrose.kotlinter`       | `KotlinterPlugin`      | Applies kotlinter with checkstyle and plain reporters                      |
+| `com.pambrose.advisories`      | `AdvisoriesPlugin`     | Checks the libraries a build ships against GitHub's security advisories; in the `advisories` module |
+
+### The `advisories` Module
+
+`com.pambrose.advisories` is a module and an artifact of its own, with no runtime dependencies. **Don't add any**, and
+don't move it into the root project: every build that applies a plugin gets the dependencies of its artifact on the build
+classpath, and the root artifact's Kotlin Gradle Plugin silently raises the Kotlin version of a build that is behind it.
+It parses JSON with the Groovy that Gradle includes and calls GitHub through `gh`.
+
+| File                       | Purpose                                                                                  |
+|----------------------------|------------------------------------------------------------------------------------------|
+| `ShippedLibrariesTask.kt`  | Lists the external libraries in one project's runtime classpath                          |
+| `RepositoryList.kt`        | Reads `repositories.txt`, the repositories that publish each library's advisories        |
+| `GitHub.kt`                | Reads advisories through `gh`                                                            |
+| `Version.kt`, `Matching.kt`| Compares versions, and reads the ranges and library names maintainers type by hand       |
+| `AdvisoryCheck.kt`         | Decides which advisories apply and which fail the build                                  |
+| `AdvisoriesTask.kt`        | The `advisories` task: runs the check and prints the result                              |
+
+The check must never pass because it didn't happen. Text that can't be read is `Answer.UNREADABLE`, never `NO`, and counts
+as applying. A call that fails, a reply that isn't what it should be, or a library that isn't in the list throws
+`IncompleteCheckException`.
+
+The tests never call GitHub. The unit tests use a MockK `GitHub`, and the functional ones a script in place of `gh`, which
+the `advisories.gh` Gradle property names.
+
+To add a library to the list, put its line in
+`advisories/src/main/resources/com/pambrose/advisories/repositories.txt`, whose header describes the format. Check that the
+repository is the one that really publishes the library's advisories. Use a group's entry only when all of the group's
+libraries come from the repositories it names, because the others would be checked against the wrong project and pass.
 
 ### Adding a New Plugin
 
@@ -83,9 +113,9 @@ The version lives in `gradle.properties` (`version=`). Everything else that name
 bumped by hand in the same commit — nothing derives it:
 
 1. `gradle.properties` -- `version=<new>`
-2. `README.md` -- plugin `version "<new>"` snippets, the `pambrose-plugins` catalog entry, and the
-   Kotlin badge if the Kotlin version changed
-3. `llms.txt` -- the `Group/artifact:` line, the usage snippet, and the `Tech Stack` versions
+2. `README.md` -- plugin `version "<new>"` snippets, the `pambrose-plugins` and `pambrose-advisories`
+   catalog entries, and the Kotlin badge if the Kotlin version changed
+3. `llms.txt` -- the `Group/artifact:` lines, the usage snippet, and the `Tech Stack` versions
 4. `CHANGELOG.md` -- a new `## [<new>] - YYYY-MM-DD` section plus a `[<new>]:` compare link at the
    bottom
 5. `RELEASE_NOTES.md` -- a new `## v<new> — YYYY-MM-DD` narrative section at the top
@@ -95,6 +125,9 @@ removed in 1.1.3 after drifting out of date twice.
 
 ### Publishing
 
+Every publish releases both artifacts, at the same version. When adding a module that is published, add its artifact to
+`MAVEN_ARTIFACTS` in the Makefile.
+
 `make release` cuts the release once the bump commit is on `master` and its CI has passed. It runs
 `make release-check`, a clean build, and the tests, then asks before running `make publish-maven-central`. After the
 publish, `make release-tag` tags HEAD with the version as a lightweight tag and pushes the tag. `make release` does not
@@ -103,7 +136,7 @@ create the GitHub release. It ends by printing the `gh release create` command a
 `make release-check` publishes nothing. It fails unless all of these hold:
 
 - the checkout is a clean `master` that matches `origin/master`
-- the version is final and not yet on Maven Central
+- the version is final, and neither artifact has it on Maven Central yet
 - CHANGELOG.md and RELEASE_NOTES.md have dated sections for the version, and CHANGELOG.md has its compare link
 - the files steps 2–3 bump name the version and no longer name the previous version where those steps bump it
 - any existing tag for the version is on HEAD

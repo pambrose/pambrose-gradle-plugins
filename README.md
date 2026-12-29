@@ -65,6 +65,64 @@ afterEvaluate {
 Applies the [kotlinter](https://github.com/jeremymailen/kotlinter-gradle) plugin and configures it with `checkstyle` and
 `plain` reporters.
 
+### `com.pambrose.advisories`
+
+Adds an `advisories` task that checks the libraries a build ships against GitHub's security advisories, and fails when
+one applies:
+
+```
+com.example:lib:1.0 (:app)
+  GHSA-xxxx-xxxx-xxxx, critical, fixed in 1.1: Summary text
+  https://github.com/example/lib/security/advisories/GHSA-xxxx-xxxx-xxxx
+Checked 2 libraries in 1 module against GitHub's database and 3 advisories from 1 repository: 1 advisory applies
+```
+
+Apply it once, in the root project, and run `./gradlew advisories`. It is available from 1.3.0, in an artifact of its
+own that has no dependencies, so it doesn't change the version of anything else on the build classpath:
+
+```kotlin
+plugins {
+  id("com.pambrose.advisories") version "1.3.0"
+}
+```
+
+It checks every library, direct or transitive, in the runtime classpath of each JVM module, and in that of each
+multiplatform module's JVM target. It looks in GitHub's advisory database and in the advisories each library's own
+repository publishes, because many of those never reach the database.
+
+It calls GitHub through [`gh`](https://cli.github.com), which must be installed and logged in. In GitHub Actions, give
+the step a `GH_TOKEN`.
+
+| Result                                                                         | Build                    |
+|--------------------------------------------------------------------------------|--------------------------|
+| An advisory with a fixed version, of any severity                              | Fails                    |
+| A high or critical advisory with no fixed version, or one of unknown severity  | Fails                    |
+| A low or medium advisory with no fixed version                                 | Passes, and lists it     |
+| An ignored advisory                                                            | Passes, with the reason  |
+| A library with no known repository, a failed GitHub call, or nothing to check  | Fails                    |
+
+Maintainers type version ranges and library names by hand. An advisory that the task can't read counts as applying, and
+the output says what couldn't be read.
+
+Nothing needs configuring. When something does, use the `advisories` extension in the root project:
+
+```kotlin
+advisories {
+  // Doesn't fail for this advisory, and prints the reason on every run
+  ignore("GHSA-xxxx-xxxx-xxxx", "Only affects the servlet API, which this app doesn't use")
+
+  // Who publishes a library's advisories, for a group or a group:name that the plugin's own list doesn't have. With no
+  // repository after it, the library has none on GitHub.
+  repository("com.example:some-library", "example/some-library")
+
+  // Leaves out a project that isn't shipped
+  exclude(":examples")
+
+  // Also checks this version, such as one the build forces on its own tools
+  library("com.example:some-tool:1.0")
+}
+```
+
 ## Usage
 
 ### From Maven Central
@@ -132,9 +190,11 @@ In your **gradle/libs.versions.toml**, define the version and plugin aliases:
 
 ```toml
 [versions]
+pambrose-advisories = "1.3.0"
 pambrose-plugins = "1.2.0"
 
 [plugins]
+pambrose-advisories = { id = "com.pambrose.advisories", version.ref = "pambrose-advisories" }
 pambrose-envvar = { id = "com.pambrose.envvar", version.ref = "pambrose-plugins" }
 pambrose-kotlinter = { id = "com.pambrose.kotlinter", version.ref = "pambrose-plugins" }
 pambrose-publishing = { id = "com.pambrose.publishing", version.ref = "pambrose-plugins" }
@@ -151,6 +211,9 @@ plugins {
   alias(libs.plugins.pambrose.testing)
 }
 ```
+
+`com.pambrose.advisories` has a version of its own because it is a separate artifact, so either can be upgraded alone.
+Apply it only in the root project.
 
 The `pluginManagement` block in **settings.gradle.kts** is still required to configure the repository
 (Maven Central or Maven Local) as shown in the sections above.
