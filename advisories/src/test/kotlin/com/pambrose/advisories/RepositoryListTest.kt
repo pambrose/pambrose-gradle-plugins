@@ -36,7 +36,8 @@ class RepositoryListTest : StringSpec() {
     }
 
     "rejects a repeated entry" {
-      shouldThrow<IllegalArgumentException> { RepositoryList.parse("a = x/y\n\na = x/z") }.message shouldContain "line 3"
+      shouldThrow<IllegalArgumentException> { RepositoryList.parse("a = x/y\n\na = x/z") }.message shouldContain
+        "line 3"
     }
 
     "a build's own entries are added and win" {
@@ -52,7 +53,8 @@ class RepositoryListTest : StringSpec() {
 
       list.repositoriesFor(Library("org.apache.commons", "commons-lang3", "3")) shouldBe listOf("apache/commons-lang")
       list.repositoriesFor(Library("org.apache.commons", "commons-new", "1")) shouldBe null
-      list.repositoriesFor(Library("io.netty", "netty-handler", "4")) shouldBe listOf("netty/netty", "netty/netty-tcnative")
+      list.repositoriesFor(Library("io.netty", "netty-handler", "4")) shouldBe
+        listOf("netty/netty", "netty/netty-tcnative")
       list.repositoriesFor(Library("com.helger", "anything", "1")) shouldBe emptyList()
     }
   }

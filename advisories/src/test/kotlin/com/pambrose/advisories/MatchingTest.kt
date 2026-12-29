@@ -52,9 +52,8 @@ class MatchingTest : StringSpec() {
     }
 
     "doesn't take a range written with a hyphen, or a wildcard, for one version" {
-      listOf("2.10.0-2.18.7", "10.0.0.alpha0-10.0.1", "<= 4.x", "1.2.*", "2.0+", "[4.0,4.x]", "<= 2.18.7 (LTS)").forEach {
-        check("2.15.0", it, UNREADABLE)
-      }
+      listOf("2.10.0-2.18.7", "10.0.0.alpha0-10.0.1", "<= 4.x", "1.2.*", "2.0+", "[4.0,4.x]", "<= 2.18.7 (LTS)")
+        .forEach { check("2.15.0", it, UNREADABLE) }
     }
 
     "a pre-release comes before its release" {
