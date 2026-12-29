@@ -84,7 +84,8 @@ internal class GhCli(private val gh: (List<String>) -> GhResult) : GitHub {
       else -> throw IncompleteCheckException("GitHub did not return $path: ${result.error.trim()}")
     }
     return try {
-      convert(JsonSlurper().parseText(result.output))
+      // In brackets, because the parser ignores anything after the first value, such as a second page
+      convert((JsonSlurper().parseText("[${result.output}]") as List<*>).single())
     } catch (e: RuntimeException) {
       // Whatever went wrong, the reply isn't the advisories asked for
       throw IncompleteCheckException("GitHub's reply for $path couldn't be read: $e")

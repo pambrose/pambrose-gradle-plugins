@@ -9,8 +9,8 @@ internal enum class Answer { YES, NO, UNREADABLE }
 /**
  * Whether an advisory that gives [range] and the fixed versions [patched] affects [version].
  *
- * A range with an upper limit is taken at its word. The fixed versions decide when it has none, or can't be read: the
- * version must be at or above them all, and above every version that a range that can't be read mentions.
+ * A range with an upper limit is taken at its word. When it has none, or can't be read, a version at or above all the
+ * fixed ones isn't affected, as long as one of them belongs to that range and not to an earlier release line.
  */
 internal fun affects(
   version: String,
@@ -19,14 +19,17 @@ internal fun affects(
 ): Answer {
   val mine = Version.parse(version) ?: return Answer.UNREADABLE
   val text = range.orEmpty().trim()
-  val alternatives = readRange(text).orEmpty()
-  val answers = alternatives.map { it.includes(mine) }
+  val alternatives =
+    readRange(text)
+      ?: return if (isFixed(mine, patched) { isPast(it, text) }) Answer.NO else Answer.UNREADABLE
+
+  val answers = alternatives.groupBy { it.includes(mine) }
+  val including = answers[Answer.YES].orEmpty()
   return when {
-    alternatives.zip(answers).any { (bounds, answer) -> answer == Answer.YES && bounds.hasUpperLimit } -> Answer.YES
-    alternatives.isNotEmpty() && answers.all { it == Answer.NO } -> Answer.NO
-    isFixed(mine, patched, if (alternatives.isEmpty()) text else "") -> Answer.NO
-    Answer.YES in answers -> Answer.YES
-    else -> Answer.UNREADABLE
+    including.isEmpty() -> if (Answer.UNREADABLE in answers) Answer.UNREADABLE else Answer.NO
+    Answer.UNREADABLE in answers || including.any { it.hasUpperLimit } -> Answer.YES
+    isFixed(mine, patched) { fix -> including.all { it.startsBefore(fix) } } -> Answer.NO
+    else -> Answer.YES
   }
 }
 
@@ -69,7 +72,7 @@ private val OTHER_LIBRARY = Regex("""[\w.-]+:[\w.-]+|\w+(-\w+)+""")
 
 private class Bound(
   val comparison: String,
-  private val version: Version,
+  val version: Version,
 ) {
   fun admits(candidate: Version): Boolean? {
     val order = candidate.compare(version) ?: return null
@@ -86,6 +89,9 @@ private class Bound(
 private class Bounds(private val bounds: List<Bound>) {
   val hasUpperLimit = bounds.any { !it.comparison.startsWith(">") }
 
+  fun startsBefore(fix: Version) =
+    bounds.filter { it.comparison.startsWith(">") }.all { (fix.compare(it.version) ?: -1) > 0 }
+
   fun includes(version: Version): Answer {
     val answers = bounds.map { it.admits(version) }
     return when {
@@ -96,7 +102,8 @@ private class Bounds(private val bounds: List<Bound>) {
   }
 }
 
-private val NUMBERS = Regex("""\d+(\.\d+)+""")
+private val MENTION = Regex("""(\d+(\.\d+)*)(\.[xX*+])?""")
+private val BUILD_DATE = Regex("""\.v\d{6,}""")
 private val BOUND = Regex("""(<=|>=|<|>|=)?\s*(\S+)""")
 private val INTERVAL = Regex("""([\[(])\s*([^\s,\[\]()]*)\s*,\s*([^\s,\[\]()]*)\s*([])])""")
 private val INTERVALS = Regex("""$INTERVAL(\s*[,U]\s*$INTERVAL)*""")
@@ -130,19 +137,26 @@ private fun readBounds(text: String): Bounds? {
   return if (bounds.size == 1 || directions == listOf("<", ">")) Bounds(bounds) else null
 }
 
-// Known only when every fixed version listed can be read. The list may leave out a release line that the range mentions
-// ("<= 4.2.12, <= 4.1.132", fixed in 4.1.133), so a version there that isn't a fixed one counts against it.
+/** Whether every fixed version can be read, [version] is at or above them all, and one of them [counts]. */
 private fun isFixed(
   version: Version,
   patched: String?,
-  unreadRange: String,
+  counts: (Version) -> Boolean,
 ): Boolean {
   val fixed = words(patched).map { Version.parseWhole(it) ?: return false }
-  val mentioned = NUMBERS.findAll(unreadRange).mapNotNull { Version.parse(it.value) }
-  return fixed.isNotEmpty() &&
-    fixed.all { (version.compare(it) ?: -1) >= 0 } &&
-    mentioned.all { mention -> (version.compare(mention) ?: -1) > 0 || fixed.any { it.compare(mention) == 0 } }
+  return fixed.all { (version.compare(it) ?: -1) >= 0 } && fixed.any(counts)
 }
+
+/** Whether [fix] is at or after every version that [range], which can't be read, mentions. 4.x is all of 4. */
+private fun isPast(
+  fix: Version,
+  range: String,
+): Boolean =
+  MENTION.findAll(range.replace(BUILD_DATE, "")).all { mention ->
+    val (numbers, _, wildcard) = mention.destructured
+    val last = Version.parse(if (wildcard.isEmpty()) numbers else "$numbers.${Int.MAX_VALUE}")
+    last != null && (fix.compare(last) ?: -1) >= 0
+  }
 
 /** The words of a list of fixed versions such as `>= 4.2.22, 4.1.142` or `{4.5.30,5.1.5}`. */
 private fun words(patched: String?): List<String> =

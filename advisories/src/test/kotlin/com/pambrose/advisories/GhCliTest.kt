@@ -149,6 +149,8 @@ class GhCliTest : StringSpec() {
           GhResult(0, """{"message": "hello"}""", "") to "couldn't be read",
           GhResult(0, """[{"severity": "high"}]""", "") to "couldn't be read",
           GhResult(0, """["text"]""", "") to "couldn't be read",
+          // Pages that weren't joined into one reply
+          GhResult(0, """[{"ghsa_id": "GHSA-1"}][{"ghsa_id": "GHSA-2"}]""", "") to "couldn't be read",
         )
       failures.forEach { (result, expected) ->
         withClue(result) {

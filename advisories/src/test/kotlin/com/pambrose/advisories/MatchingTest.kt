@@ -98,7 +98,18 @@ class MatchingTest : StringSpec() {
       affects("2.18.0", "2.10.0-2.18.7", "2.17.3") shouldBe UNREADABLE
       affects("2.18.7", "2.10.0-2.18.7", "2.17.3") shouldBe UNREADABLE
       affects("2.18.8", "2.10.0-2.18.7", "2.17.3, 2.18.8") shouldBe NO
-      affects("2.18.8", "2.x before 2.18.8", "2.18.8") shouldBe NO
+      affects("2.18.8", "before 2.18.8", "2.18.8") shouldBe NO
+      affects("9.4.40", "before 9.4.38.v20210224", "9.4.39") shouldBe NO
+      listOf("4.x", "4.2.x", "4.2.*", "4.2.+", "<= 5, <= 4.1.132", "4.2+").forEach {
+        withClue(it) { affects("4.2.5", it, "4.1.133") shouldBe UNREADABLE }
+      }
+      affects("5.0", "4.2+", "4.1.133") shouldBe UNREADABLE
+    }
+
+    "a fixed version before the start of a range isn't a fix for it" {
+      affects("4.2.5", ">= 4.2.0", "4.1.133") shouldBe YES
+      affects("4.2.5", "[4.2.0,)", "4.1.133") shouldBe YES
+      affects("4.2.5", ">= 4.2.0", "4.1.133, 4.2.4") shouldBe NO
     }
 
     "a range that includes the version beats a fixed version below it, which is a typing mistake" {
