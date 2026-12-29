@@ -6,6 +6,7 @@ import com.pambrose.advisories.Answer.YES
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 
 // The ranges and names are ones maintainers have published
 class MatchingTest : StringSpec() {
@@ -50,31 +51,54 @@ class MatchingTest : StringSpec() {
       check("v1beta4-rev20261018-2.9.2", "< 2.0", UNREADABLE)
     }
 
-    "a version at or above the highest fixed one is fixed" {
-      isFixed("4.28.2", "3.25.5, 4.27.5, 4.28.2") shouldBe true
-      isFixed("4.5.30", "4.5.30") shouldBe true
-      isFixed("4.2.23.Final", ">= 4.2.22.Final") shouldBe true
+    "doesn't take a range written with a hyphen, or a wildcard, for one version" {
+      listOf("2.10.0-2.18.7", "10.0.0.alpha0-10.0.1", "<= 4.x", "1.2.*", "2.0+", "[4.0,4.x]", "<= 2.18.7 (LTS)").forEach {
+        check("2.15.0", it, UNREADABLE)
+      }
     }
 
-    "a version below the highest fixed one, or that can't be compared, isn't known to be fixed" {
-      isFixed("3.25.9", "3.25.5, 4.27.5, 4.28.2") shouldBe false
-      isFixed("1.0", "") shouldBe false
-      isFixed("1.0", null) shouldBe false
-      isFixed("1.0", "None") shouldBe false
-      isFixed("v1beta4-rev20261018-2.9.2", "1.0") shouldBe false
-    }
-
-    "a pre-release comes before its release, and other qualifiers don't count" {
-      isFixed("1.3.0-beta", "1.3.0") shouldBe false
-      isFixed("1.3.0", "1.3.0-beta") shouldBe true
-      isFixed("2.0-rc.7", "2.0-rc.8") shouldBe false
-      isFixed("2.0-rc.13", "2.0-rc.8") shouldBe true
-      isFixed("10.0.0.beta2", "10.0.0") shouldBe false
-      isFixed("4.2.22.Final", "4.2.22") shouldBe true
-      isFixed("33.8.0-android", "33.8.0-jre") shouldBe true
+    "a pre-release comes before its release" {
       check("1.3.0-beta", "< 1.3.0", YES)
+      check("1.3.0", "< 1.3.0", NO)
       check("2.0-rc.7", ">= 2.0.0-alpha-1, < 2.0-rc.8", YES)
       check("2.0-rc.8", ">= 2.0.0-alpha-1, < 2.0-rc.8", NO)
+      check("2.0-rc.13", "< 2.0-rc.8", NO)
+      check("10.0.0.beta2", "< 10.0.0", YES)
+    }
+
+    "qualifiers that don't change a version's place are ignored, and others can't be compared" {
+      check("4.2.22.Final", "< 4.2.22", NO)
+      check("33.8.0-android", "< 33.8.0-jre", NO)
+      check("9.4.38.v20210224", "<= 9.4.38", YES)
+      check("1.0", "< 1.0.SP1", UNREADABLE)
+      check("1.0-1", "<= 1.0", UNREADABLE)
+      check("1.1", "< 1.0.SP1", NO)
+    }
+
+    "the fixed versions decide when the range has no upper limit or can't be read" {
+      listOf(">= 2.0", "[2.0,)", "All", null).forEach { range ->
+        withClue(range) {
+          affects("3.1", range, "2.8.4, 3.1") shouldBe NO
+          affects("2.9", range, "2.8.4, 3.1") shouldNotBe NO
+          affects("3.1", range, "") shouldNotBe NO
+        }
+      }
+      affects("4.2.23.Final", "<= 4.2.21.Final, <= 4.1.141.Final", ">= 4.2.22.Final, >) 4.1.142.Final") shouldBe NO
+      affects("4.5.40", "[4.0.0,", "{4.5.30,5.1.5}") shouldBe UNREADABLE
+    }
+
+    "a range that includes the version beats a fixed version below it, which is a typing mistake" {
+      affects("4.5.20", ">= 4.3.4, <= 4.5.26", "4.5.7") shouldBe YES
+      affects("5.2.0", "5.2.0", "5.1.9") shouldBe YES
+    }
+
+    "fixed versions that can't all be read, or compared, settle nothing" {
+      listOf("None", "", null, "2.8.4, 3.x", "2.8.4 (3.2 later)", "2.8.4 or newer", "3.1.SP1").forEach { patched ->
+        withClue(patched) { affects("3.1", "All", patched) shouldBe UNREADABLE }
+      }
+      affects("4.2.0", "All", "4.1.140, 5") shouldBe UNREADABLE
+      affects("1.3.0-beta", "All", "1.3.0") shouldBe UNREADABLE
+      affects("v1beta4-rev20261018-2.9.2", "All", "1.0") shouldBe UNREADABLE
     }
 
     "suggests the lowest fixed version above this one" {
@@ -94,6 +118,7 @@ class MatchingTest : StringSpec() {
       checkName("org.postgresql:postgresql", YES)
       checkName("postgresql", YES)
       checkName("org.postgresql", YES)
+      checkName("Org.PostgreSQL:PostgreSQL", YES)
       checkName("com.auth0:java-jwt, org.postgresql:postgresql  ", YES)
       checkName("com.auth0:java-jwt (all), org.postgresql:postgresql", YES)
     }
@@ -101,7 +126,7 @@ class MatchingTest : StringSpec() {
     "knows another library's name" {
       checkName("org.postgresql:other", NO)
       checkName("com.other:postgresql", NO)
-      checkName("other", NO)
+      checkName("other-driver", NO)
     }
 
     "doesn't guess at a name it can't read" {
@@ -109,6 +134,8 @@ class MatchingTest : StringSpec() {
       checkName("  ", UNREADABLE)
       checkName("io.modelcontextprotocol:kotlin-sdk-client (and umbrella kotlin-sdk)", UNREADABLE)
       checkName("org.postgresql:other, everything else", UNREADABLE)
+      checkName("Postgres", UNREADABLE)
+      checkName("org.postgresql.driver", UNREADABLE)
     }
   }
 
@@ -116,7 +143,7 @@ class MatchingTest : StringSpec() {
     version: String,
     range: String?,
     expected: Answer,
-  ) = withClue("$version in \"$range\"") { inRange(version, range) shouldBe expected }
+  ) = withClue("$version in \"$range\"") { affects(version, range, null) shouldBe expected }
 
   private fun checkName(
     name: String?,
