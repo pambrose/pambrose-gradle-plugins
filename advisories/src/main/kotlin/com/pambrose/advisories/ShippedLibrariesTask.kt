@@ -41,7 +41,7 @@ internal fun Project.shippedLibraries(): Provider<List<String>> {
     .orElse(emptyList())
 }
 
-internal fun externalLibraries(
+private fun externalLibraries(
   root: ResolvedComponentResult,
   project: String,
 ): List<Library> {
@@ -52,11 +52,12 @@ internal fun externalLibraries(
       when (dependency) {
         is ResolvedDependencyResult -> dependency.selected.let { if (seen.add(it)) queue.add(it) }
 
-        // What isn't listed isn't checked, so never leave one out
+        // Gradle only records this in the graph, and what isn't listed isn't checked. The failure goes in the message
+        // because Gradle reports a resolution failure given as the cause instead of this exception.
         is UnresolvedDependencyResult ->
           throw GradleException(
-            "Could not resolve ${dependency.attempted.displayName}, which $project ships, to check its advisories",
-            dependency.failure,
+            "Could not resolve ${dependency.attempted.displayName}, which $project ships, to check its advisories: " +
+              dependency.failure.message,
           )
       }
     }
