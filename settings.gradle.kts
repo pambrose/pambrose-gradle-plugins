@@ -3,3 +3,5 @@ plugins {
 }
 
 rootProject.name = "pambrose-gradle-plugins"
+
+include("advisories")
