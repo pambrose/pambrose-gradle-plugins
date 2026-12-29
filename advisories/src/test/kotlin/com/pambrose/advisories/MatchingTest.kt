@@ -106,6 +106,21 @@ class MatchingTest : StringSpec() {
       affects("5.0", "4.2+", "4.1.133") shouldBe UNREADABLE
     }
 
+    "reads a pre-release in a range that can't be read, or written without a separator" {
+      val range = "<=9.4.50, <=10.013, <=11.0.13, <=12.0.0.alpha3"
+      val patched = "9.4.51, 10.0.14, 11.0.14, 12.0.0.beta0"
+      affects("12.1.16", range, patched) shouldBe NO
+      affects("12.0.0.beta0", range, patched) shouldBe NO
+      affects("12.0.0.alpha2", range, patched) shouldBe UNREADABLE
+      listOf("4.2to5.1", "4.2.to.5.1", "4.2-to-5.1", "4.2-through-5.1").forEach {
+        withClue(it) { affects("5.0", it, "4.3") shouldBe UNREADABLE }
+      }
+
+      check("12.1.16", ">= 12.0.0alpha0, < 12.0.0.beta0", NO)
+      check("12.0.0.alpha2", ">= 12.0.0alpha0, < 12.0.0.beta0", YES)
+      check("4.2.5", "<= 4x", UNREADABLE)
+    }
+
     "a fixed version before the start of a range isn't a fix for it" {
       affects("4.2.5", ">= 4.2.0", "4.1.133") shouldBe YES
       affects("4.2.5", "[4.2.0,)", "4.1.133") shouldBe YES

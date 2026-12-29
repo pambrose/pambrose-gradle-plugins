@@ -1,5 +1,7 @@
 package com.pambrose.advisories
 
+import kotlin.text.RegexOption.IGNORE_CASE
+
 /**
  * The answer to a question about text a maintainer typed by hand. What can't be read is never taken for a no, because
  * the library would then pass without having been checked.
@@ -102,7 +104,8 @@ private class Bounds(private val bounds: List<Bound>) {
   }
 }
 
-private val MENTION = Regex("""(\d+(\.\d+)*)(\.[xX*+])?""")
+private val MENTION =
+  Regex("""(\d+(?:\.\d+)*)(\.[xX*+])?([.-]?(?:alpha|beta|milestone|m|rc|cr)\d*(?![A-Za-z\d]))?""", IGNORE_CASE)
 private val BUILD_DATE = Regex("""\.v\d{6,}""")
 private val BOUND = Regex("""(<=|>=|<|>|=)?\s*(\S+)""")
 private val INTERVAL = Regex("""([\[(])\s*([^\s,\[\]()]*)\s*,\s*([^\s,\[\]()]*)\s*([])])""")
@@ -153,8 +156,8 @@ private fun isPast(
   range: String,
 ): Boolean =
   MENTION.findAll(range.replace(BUILD_DATE, "")).all { mention ->
-    val (numbers, _, wildcard) = mention.destructured
-    val last = Version.parse(if (wildcard.isEmpty()) numbers else "$numbers.${Int.MAX_VALUE}")
+    val (numbers, wildcard, preRelease) = mention.destructured
+    val last = Version.parse(if (wildcard.isEmpty()) numbers + preRelease else "$numbers.${Int.MAX_VALUE}")
     last != null && (fix.compare(last) ?: -1) >= 0
   }
 

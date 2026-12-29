@@ -58,9 +58,15 @@ internal class Version private constructor(
     // Release markers, the platform a library is built for, and build dates
     private val NO_DIFFERENCE = Regex("""(?<![a-z])(final|ga|release|android|jre\d*|jdk\d*(on)?|v\d{6,})(?![a-z\d])""")
 
-    // A whole version: numbers and perhaps a qualifier, but not a range (1.0-2.0) or a wildcard (4.x)
-    private val WHOLE = Regex("""\d+(\.\d+)*([.-](?![xX]\b)[A-Za-z]\w*([.-](?![xX]\b)\w+)*)?""")
-    private val RANGE = Regex("""-\d+\.\d""")
+    // A whole version: numbers and perhaps a qualifier, which only a stage such as alpha1 can follow without a separator.
+    // Not a range (1.0-2.0, 1.0-to-2.0) or a wildcard (4.x).
+    private val WHOLE =
+      Regex(
+        """\d+(\.\d+)*((alpha|beta|milestone|m|rc|cr)\d*|[.-](?!x\b)[a-z]\w*([.-](?!x\b)\w+)*)?""",
+        RegexOption.IGNORE_CASE,
+      )
+    private val RANGE =
+      Regex("""-\d+\.\d|(?<![a-z])(to|thru|through|until)(?![a-z])""", RegexOption.IGNORE_CASE)
 
     /** The version a library has, or null when it doesn't start with a number, so there is nothing to compare. */
     fun parse(text: String): Version? {
