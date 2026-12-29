@@ -63,6 +63,11 @@ class MatchingTest : StringSpec() {
       check("2.0-rc.8", ">= 2.0.0-alpha-1, < 2.0-rc.8", NO)
       check("2.0-rc.13", "< 2.0-rc.8", NO)
       check("10.0.0.beta2", "< 10.0.0", YES)
+      check("2.0-alpha3", "< 2.0-beta1", YES)
+      check("2.0-M5", "< 2.0-RC1", YES)
+      check("2.0-CR2", "< 2.0-M7", NO)
+      check("2.0-CR2", "< 2.0-RC3", YES)
+      check("2.0-rc", "< 2.0-rc.1", YES)
     }
 
     "qualifiers that don't change a version's place are ignored, and others can't be compared" {
@@ -72,6 +77,8 @@ class MatchingTest : StringSpec() {
       check("1.0", "< 1.0.SP1", UNREADABLE)
       check("1.0-1", "<= 1.0", UNREADABLE)
       check("1.1", "< 1.0.SP1", NO)
+      check("2.0-SNAPSHOT", "< 2.0-RC1", UNREADABLE)
+      check("2.0-rc.1", "< 2.0-rc.1-hotfix", UNREADABLE)
     }
 
     "the fixed versions decide when the range has no upper limit or can't be read" {
@@ -84,6 +91,14 @@ class MatchingTest : StringSpec() {
       }
       affects("4.2.23.Final", "<= 4.2.21.Final, <= 4.1.141.Final", ">= 4.2.22.Final, >) 4.1.142.Final") shouldBe NO
       affects("4.5.40", "[4.0.0,", "{4.5.30,5.1.5}") shouldBe UNREADABLE
+    }
+
+    "fixed versions don't settle a range that can't be read but mentions this version or a later one" {
+      affects("4.2.5", "<= 4.2.12, <= 4.1.132", "4.1.133") shouldBe UNREADABLE
+      affects("2.18.0", "2.10.0-2.18.7", "2.17.3") shouldBe UNREADABLE
+      affects("2.18.7", "2.10.0-2.18.7", "2.17.3") shouldBe UNREADABLE
+      affects("2.18.8", "2.10.0-2.18.7", "2.17.3, 2.18.8") shouldBe NO
+      affects("2.18.8", "2.x before 2.18.8", "2.18.8") shouldBe NO
     }
 
     "a range that includes the version beats a fixed version below it, which is a typing mistake" {
@@ -135,6 +150,10 @@ class MatchingTest : StringSpec() {
       checkName("org.postgresql:other, everything else", UNREADABLE)
       checkName("Postgres", UNREADABLE)
       checkName("org.postgresql.driver", UNREADABLE)
+      // The repository's own name, which may mean everything the project publishes
+      val oauth = Library("com.google.oauth-client", "google-oauth-client", "1.39.0")
+      names("google-oauth-java-client", oauth, "googleapis/google-oauth-java-client") shouldBe UNREADABLE
+      names("google-oauth-java-client", oauth, "googleapis/other") shouldBe NO
     }
   }
 

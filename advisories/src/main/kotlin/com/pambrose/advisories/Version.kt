@@ -29,20 +29,31 @@ internal class Version private constructor(
     }
   }
 
-  private fun compareQualifiers(others: List<String>): Int {
+  private fun compareQualifiers(others: List<String>): Int? {
     qualifier.zip(others).forEach { (mine, theirs) ->
-      val (a, b) = mine.toBigIntegerOrNull() to theirs.toBigIntegerOrNull()
-      val order = if (a != null && b != null) a.compareTo(b) else mine.compareTo(theirs)
+      val order = if (mine == theirs) 0 else compareValuesOrNull(place(mine), place(theirs))
       if (order != 0) return order
     }
-    return qualifier.size.compareTo(others.size)
+    // rc comes before rc.1, but an added word could mean anything
+    val extra = if (qualifier.size > others.size) qualifier.drop(others.size) else others.drop(qualifier.size)
+    return if (extra.all { it.toBigIntegerOrNull() != null }) qualifier.size.compareTo(others.size) else null
   }
+
+  // A number, or a stage of release with its rank. Any other word has no place in the order
+  private fun place(part: String): Pair<Boolean, BigInteger>? =
+    part.toBigIntegerOrNull()?.let { true to it } ?: STAGES[part]?.let { false to it.toBigInteger() }
+
+  private fun compareValuesOrNull(
+    mine: Pair<Boolean, BigInteger>?,
+    theirs: Pair<Boolean, BigInteger>?,
+  ): Int? =
+    if (mine == null || theirs == null || mine.first != theirs.first) null else mine.second.compareTo(theirs.second)
 
   companion object {
     private val NUMBERS = Regex("""\d+(\.\d+)*""")
     private val PARTS = Regex("""\d+|[a-z]+""")
-    private val PRE_RELEASES =
-      setOf("alpha", "beta", "m", "milestone", "rc", "cr", "pre", "preview", "ea", "eap", "dev", "snapshot")
+    private val STAGES = mapOf("alpha" to 1, "beta" to 2, "m" to 3, "milestone" to 3, "rc" to 4, "cr" to 4)
+    private val PRE_RELEASES = STAGES.keys + setOf("pre", "preview", "ea", "eap", "dev", "snapshot")
 
     // Release markers, the platform a library is built for, and build dates
     private val NO_DIFFERENCE = Regex("""(?<![a-z])(final|ga|release|android|jre\d*|jdk\d*(on)?|v\d{6,})(?![a-z\d])""")

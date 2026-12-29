@@ -9,8 +9,8 @@ internal enum class Answer { YES, NO, UNREADABLE }
 /**
  * Whether an advisory that gives [range] and the fixed versions [patched] affects [version].
  *
- * A range with an upper limit is taken at its word. The fixed versions decide when it has none, or can't be read, and
- * the version is at or above them all.
+ * A range with an upper limit is taken at its word. The fixed versions decide when it has none, or can't be read: the
+ * version must be at or above them all, and above every version that a range that can't be read mentions.
  */
 internal fun affects(
   version: String,
@@ -18,12 +18,13 @@ internal fun affects(
   patched: String?,
 ): Answer {
   val mine = Version.parse(version) ?: return Answer.UNREADABLE
-  val alternatives = readRange(range.orEmpty().trim()).orEmpty()
+  val text = range.orEmpty().trim()
+  val alternatives = readRange(text).orEmpty()
   val answers = alternatives.map { it.includes(mine) }
   return when {
     alternatives.zip(answers).any { (bounds, answer) -> answer == Answer.YES && bounds.hasUpperLimit } -> Answer.YES
     alternatives.isNotEmpty() && answers.all { it == Answer.NO } -> Answer.NO
-    isFixed(mine, patched) -> Answer.NO
+    isFixed(mine, patched, if (alternatives.isEmpty()) text else "") -> Answer.NO
     Answer.YES in answers -> Answer.YES
     else -> Answer.UNREADABLE
   }
@@ -45,15 +46,17 @@ internal fun fixedVersion(
     ?.first
 }
 
-/** Whether [packageName], as an advisory gives it, is [library]. */
+/** Whether [packageName], as an advisory published in [repository] gives it, is [library]. */
 internal fun names(
   packageName: String?,
   library: Library,
+  repository: String? = null,
 ): Answer {
   val answers =
     packageName.orEmpty().split(",").map { it.trim() }.map { name ->
       when {
         listOf(library.id, library.name, library.group).any { it.equals(name, ignoreCase = true) } -> Answer.YES
+        name.equals(repository?.substringAfter('/'), ignoreCase = true) -> Answer.UNREADABLE
         OTHER_LIBRARY.matches(name) -> Answer.NO
         else -> Answer.UNREADABLE
       }
@@ -93,6 +96,7 @@ private class Bounds(private val bounds: List<Bound>) {
   }
 }
 
+private val NUMBERS = Regex("""\d+(\.\d+)+""")
 private val BOUND = Regex("""(<=|>=|<|>|=)?\s*(\S+)""")
 private val INTERVAL = Regex("""([\[(])\s*([^\s,\[\]()]*)\s*,\s*([^\s,\[\]()]*)\s*([])])""")
 private val INTERVALS = Regex("""$INTERVAL(\s*[,U]\s*$INTERVAL)*""")
@@ -126,13 +130,18 @@ private fun readBounds(text: String): Bounds? {
   return if (bounds.size == 1 || directions == listOf("<", ">")) Bounds(bounds) else null
 }
 
-// Known only when every fixed version listed can be read
+// Known only when every fixed version listed can be read. The list may leave out a release line that the range mentions
+// ("<= 4.2.12, <= 4.1.132", fixed in 4.1.133), so a version there that isn't a fixed one counts against it.
 private fun isFixed(
   version: Version,
   patched: String?,
+  unreadRange: String,
 ): Boolean {
   val fixed = words(patched).map { Version.parseWhole(it) ?: return false }
-  return fixed.isNotEmpty() && fixed.all { (version.compare(it) ?: -1) >= 0 }
+  val mentioned = NUMBERS.findAll(unreadRange).mapNotNull { Version.parse(it.value) }
+  return fixed.isNotEmpty() &&
+    fixed.all { (version.compare(it) ?: -1) >= 0 } &&
+    mentioned.all { mention -> (version.compare(mention) ?: -1) > 0 || fixed.any { it.compare(mention) == 0 } }
 }
 
 /** The words of a list of fixed versions such as `>= 4.2.22, 4.1.142` or `{4.5.30,5.1.5}`. */
