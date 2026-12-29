@@ -43,7 +43,8 @@ internal class TestProject {
     script: String,
   ) {
     modules += path
-    dir.resolve(path.removePrefix(":").replace(':', '/')).apply { mkdirs() }.resolve("build.gradle.kts").writeText(script)
+    val folder = dir.resolve(path.removePrefix(":").replace(':', '/')).apply { mkdirs() }
+    folder.resolve("build.gradle.kts").writeText(script)
     writeSettings()
   }
 

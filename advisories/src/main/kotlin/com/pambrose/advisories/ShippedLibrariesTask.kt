@@ -62,5 +62,7 @@ private fun externalLibraries(
       }
     }
   }
-  return seen.mapNotNull { it.id as? ModuleComponentIdentifier }.map { Library(it.group, it.module, it.version) }.distinct()
+  return seen.mapNotNull { it.id as? ModuleComponentIdentifier }
+    .map { Library(it.group, it.module, it.version) }
+    .distinct()
 }

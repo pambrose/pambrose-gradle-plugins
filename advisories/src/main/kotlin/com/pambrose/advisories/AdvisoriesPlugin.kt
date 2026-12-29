@@ -12,7 +12,7 @@ import org.gradle.api.Project
 class AdvisoriesPlugin : Plugin<Project> {
   override fun apply(project: Project) {
     if (project != project.rootProject) {
-      throw GradleException("Apply com.pambrose.advisories in the root project, not in ${project.path}: it checks them all")
+      throw GradleException("Apply com.pambrose.advisories in the root project, not in ${project.path}")
     }
 
     project.allprojects {
