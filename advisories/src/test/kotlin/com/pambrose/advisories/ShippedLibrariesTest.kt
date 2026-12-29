@@ -1,8 +1,14 @@
 package com.pambrose.advisories
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.mockk.every
+import io.mockk.mockk
+import org.gradle.api.GradleException
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
 
 class ShippedLibrariesTest : StringSpec() {
   init {
@@ -69,7 +75,22 @@ class ShippedLibrariesTest : StringSpec() {
     "fails when a library can't be resolved" {
       val result = project("""implementation("com.example:missing:1.0")""").runner("shippedLibraries").buildAndFail()
 
-      result.output shouldContain "Could not resolve com.example:missing:1.0, which :app ships"
+      result.output shouldContain "Could not find com.example:missing:1.0"
+      result.output shouldContain ":app:shippedLibraries"
+    }
+
+    // Gradle stops before this is reached, as the test above shows. It is here because leaving a library out silently
+    // would let the check pass without it.
+    "refuses a dependency graph with an unresolved library in it" {
+      val unresolved =
+        mockk<UnresolvedDependencyResult> {
+          every { attempted.displayName } returns "com.example:missing:1.0"
+          every { failure } returns IllegalStateException("not found")
+        }
+      val root = mockk<ResolvedComponentResult> { every { dependencies } returns setOf(unresolved) }
+
+      shouldThrow<GradleException> { externalLibraries(root, ":app") }.message shouldContain
+        "Could not resolve com.example:missing:1.0, which :app ships"
     }
 
     "fails when applied outside the root project" {
