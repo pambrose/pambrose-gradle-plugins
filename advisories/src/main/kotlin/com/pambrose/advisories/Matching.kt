@@ -102,7 +102,7 @@ private val BOUND = Regex("""(<=|>=|<|>|=)?\s*(\S+)""")
 private val INTERVAL = Regex("""([\[(])\s*([^\s,\[\]()]*)\s*,\s*([^\s,\[\]()]*)\s*([])])""")
 private val INTERVALS = Regex("""$INTERVAL(\s*[,U]\s*$INTERVAL)*""")
 
-/** The alternatives in a range such as `>= 4.2.0, < 4.2.22` or `[1.0,1.5],[2.0,2.3]`, or null when it can't be read. */
+// The alternatives in a range such as ">= 4.2.0, < 4.2.22" or "[1.0,1.5],[2.0,2.3]", or null when it can't be read
 private fun readRange(text: String): List<Bounds>? =
   if (INTERVALS.matches(text))
     INTERVAL.findAll(text).toList().map { readInterval(it) ?: return null }
@@ -131,7 +131,7 @@ private fun readBounds(text: String): Bounds? {
   return if (bounds.size == 1 || directions == listOf("<", ">")) Bounds(bounds) else null
 }
 
-/** Whether every fixed version can be read, [version] is at or above them all, and one of them [counts]. */
+// Whether every fixed version can be read, this version is at or above them all, and one of them counts
 private fun isFixed(
   version: Version,
   patched: String?,
@@ -141,12 +141,12 @@ private fun isFixed(
   return fixed.all { (version.compare(it) ?: -1) >= 0 } && fixed.any(counts)
 }
 
-/** Whether [fix] is at or after every version that [range], which can't be read, mentions. */
+// Whether the fix is at or after every version that the range, which can't be read, mentions
 private fun isPast(
   fix: Version,
   range: String,
 ): Boolean = Version.mentionedIn(range).all { (fix.compare(it) ?: -1) >= 0 }
 
-/** The words of a list of fixed versions such as `>= 4.2.22, 4.1.142` or `{4.5.30,5.1.5}`. */
+// The words of a list of fixed versions such as ">= 4.2.22, 4.1.142" or "{4.5.30,5.1.5}"
 private fun words(patched: String?): List<String> =
   patched.orEmpty().split(Regex("""[\s,;{}\[\]()<>=]+""")).filter { it.isNotEmpty() && it != "and" }

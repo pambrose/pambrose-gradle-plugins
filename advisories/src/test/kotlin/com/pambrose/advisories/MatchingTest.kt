@@ -57,6 +57,35 @@ class MatchingTest : StringSpec() {
         .forEach { check("2.15.0", it, UNREADABLE) }
     }
 
+    "doesn't take a version joined to words it doesn't know for one version" {
+      listOf("4.2-and-later", "4.2-up", "4.2-upto-5", "4.2.upto.5.1", "4.2.Final-or-more", "<= 4.2-ish", "[4.0,4.2-up]")
+        .forEach { check("4.5", it, UNREADABLE) }
+      affects("4.5", "4.2-and-later", "4.3") shouldBe NO
+      affects("4.5", "4.2-upto-5", "4.3") shouldBe UNREADABLE
+      affects("4.5", "All", "4.2-or-later") shouldBe UNREADABLE
+    }
+
+    "reads the qualifiers versions really have, with a separator or without" {
+      listOf(
+        "2.0.0-incubating",
+        "2.0.0.SP1",
+        "2.0-SR3",
+        "2.0.0.0-ee",
+        "2.0b2",
+        "2.0Final",
+        "2.0-jre-SNAPSHOT",
+        "2.0-ga4",
+        "2.0.0.202401111512-r",
+        // Jetty's end in the date of the build, and Jenkins plugins' in its commit
+        "2.0.v20210224",
+        "2.0.v3039470161a_d",
+      ).forEach {
+        check("1.9", "< $it", YES)
+        check("2.1", "<= $it", NO)
+      }
+      check("2.0", "<= 2.0Final", YES)
+    }
+
     "a pre-release comes before its release" {
       check("1.3.0-beta", "< 1.3.0", YES)
       check("1.3.0", "< 1.3.0", NO)

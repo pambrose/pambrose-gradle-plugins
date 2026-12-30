@@ -102,7 +102,7 @@ internal class AdvisoryCheck(
       }
     }
 
-  /** What [advisory] says about [library], or null when it certainly doesn't apply. */
+  // What the advisory says about the library, or null when it certainly doesn't apply
   private fun find(
     library: Library,
     advisory: Advisory,
@@ -125,10 +125,8 @@ internal class AdvisoryCheck(
     return Finding(library, advisory, fixedIn(library, certain.map { it.first }), certain.first().second)
   }
 
-  /**
-   * [inProjects] without those that the database, asked about the same library, says don't affect its version. The
-   * others get the database's severity when that is higher.
-   */
+  // The projects' findings without those that the database, asked about the same library, says don't affect its
+  // version. The others get the database's severity when that is higher.
   private fun settled(
     inProjects: List<Finding>,
     inDatabase: List<Finding>,

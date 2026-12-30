@@ -44,6 +44,7 @@ abstract class AdvisoriesTask @Inject constructor(private val exec: ExecOperatio
   @get:Input
   abstract val gh: Property<String>
 
+  /** Checks every library, prints the advisories that apply, and fails when one of them must be dealt with. */
   @TaskAction
   fun check() {
     val shippedBy = reports.files.flatMap { it.readLines() }.map(::shippedLibrary)

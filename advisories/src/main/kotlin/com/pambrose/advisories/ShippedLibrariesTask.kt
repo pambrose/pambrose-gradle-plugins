@@ -25,6 +25,7 @@ abstract class ShippedLibrariesTask : DefaultTask() {
   @get:OutputFile
   abstract val report: RegularFileProperty
 
+  /** Writes [libraries] to [report]. */
   @TaskAction
   fun write() = report.get().asFile.writeText(libraries.get().joinToString("\n"))
 }

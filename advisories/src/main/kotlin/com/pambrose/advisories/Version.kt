@@ -60,17 +60,19 @@ internal class Version private constructor(
     private const val BUILD_DATE = """v\d{6,}"""
 
     // Release markers, the platform a library is built for, and build dates
-    private val NO_DIFFERENCE = Regex("""(?<![a-z])(final|ga|release|android|jre\d*|jdk\d*(on)?|$BUILD_DATE)(?![a-z\d])""")
+    private const val PLAIN = """final|ga|release|android|jre\d*|jdk\d*(?:on)?|$BUILD_DATE"""
+    private val NO_DIFFERENCE = Regex("""(?<![a-z])(?:$PLAIN)(?![a-z\d])""")
 
-    // A whole version: numbers and perhaps a qualifier, which needs a separator unless it is a stage such as alpha1.
-    // Not a range (1.0-2.0, 1.0-to-2.0) or a wildcard (4.x).
+    // The other qualifiers that Maven libraries' advisories use, which have no place in the order
+    private val UNORDERED = setOf("a", "b", "ee", "fp", "ga", "incubating", "r", "sp", "sr", "u")
+
+    // A whole version: numbers, and only qualifiers known here, or a commit as in 1229.v3039470161a_d. With any other
+    // word it could be a range, such as 4.2-and-later or 4.2-to-5.1, or a wildcard, such as 4.x.
     private val WHOLE =
       Regex(
-        """\d+(\.\d+)*(($STAGE)\d*|[.-](?!x\b)[a-z]\w*([.-](?!x\b)\w+)*)?""",
+        """\d+(\.\d+)*([.-]?((${(PRE_RELEASES + UNORDERED).joinToString("|")})([.-]?\d+)?|$PLAIN)|\.v[\da-f_]+)*""",
         RegexOption.IGNORE_CASE,
       )
-    private val RANGE =
-      Regex("""-\d+\.\d|(?<![a-z])(to|thru|through|until)(?![a-z])""", RegexOption.IGNORE_CASE)
 
     // A version anywhere in a text, with its wildcard or its stage
     private val MENTION =
@@ -85,8 +87,7 @@ internal class Version private constructor(
     }
 
     /** The version an advisory names, or null when [text] is anything but one whole version. */
-    fun parseWhole(text: String): Version? =
-      if (WHOLE.matches(text) && !RANGE.containsMatchIn(text)) parse(text) else null
+    fun parseWhole(text: String): Version? = if (WHOLE.matches(text)) parse(text) else null
 
     /** The last version that each number in [text] could mean, whatever is written around it. 4.x is all of 4. */
     fun mentionedIn(text: String): Sequence<Version> =

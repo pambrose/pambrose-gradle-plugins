@@ -14,8 +14,8 @@ internal class RepositoryList(private val entries: Map<String, List<String>>) {
 
     fun parse(text: String): RepositoryList {
       val entries = mutableMapOf<String, List<String>>()
-      text.lines().forEachIndexed { index, line ->
-        if (line.isBlank() || line.startsWith("#")) return@forEachIndexed
+      val lines = text.lines().withIndex().filterNot { (_, line) -> line.isBlank() || line.startsWith("#") }
+      lines.forEach { (index, line) ->
         val (library, repositories) =
           requireNotNull(ENTRY.matchEntire(line.trimEnd())) { "Can't read line ${index + 1}: $line" }.destructured
         require(library !in entries) { "The entry for $library on line ${index + 1} repeats an earlier one" }

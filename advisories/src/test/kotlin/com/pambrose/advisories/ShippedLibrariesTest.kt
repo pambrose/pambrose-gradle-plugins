@@ -110,7 +110,7 @@ class ShippedLibrariesTest : StringSpec() {
     }
   }
 
-  /** A build whose `:app` module has [dependencies], with `direct` 1.0 depending on `transitive` 2.0 to choose from. */
+  // A build whose :app module has these dependencies, with direct 1.0 depending on transitive 2.0 to choose from
   private fun project(dependencies: String) =
     TestProject().apply {
       library("com.example:direct:1.0", "com.example:transitive:2.0")

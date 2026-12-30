@@ -73,7 +73,8 @@ internal class GhCli(private val gh: (List<String>) -> GhResult) : GitHub {
   private fun list(
     path: String,
     arguments: List<String>,
-  ): List<Advisory> = read(path, gh(listOf("api") + arguments)) { json -> (json as List<*>).mapNotNull { advisory(it) } }
+  ): List<Advisory> =
+    read(path, gh(listOf("api") + arguments)) { json -> (json as List<*>).mapNotNull { advisory(it) } }
 
   private fun <T> read(
     path: String,
@@ -94,7 +95,7 @@ internal class GhCli(private val gh: (List<String>) -> GhResult) : GitHub {
     }
   }
 
-  /** The advisory in [json], or null when it was withdrawn. */
+  // Null when it was withdrawn
   private fun advisory(json: Any?): Advisory? {
     val fields = json as Map<*, *>
     val packages = (fields["vulnerabilities"] as List<*>?).orEmpty().map { it as Map<*, *> }

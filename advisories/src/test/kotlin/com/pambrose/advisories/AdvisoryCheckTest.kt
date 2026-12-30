@@ -266,13 +266,13 @@ class AdvisoryCheckTest : StringSpec() {
     ignored: Map<String, String> = emptyMap(),
   ) = AdvisoryCheck(github, LIST, ignored).run(libraries.associateWith { setOf(":app") })
 
-  /** The result for a library with one advisory, of this [severity] and with [patched] as its fixed versions. */
+  // The result for a library with one advisory, of this severity and with these fixed versions
   private fun fixedIn(
     patched: String,
     severity: Severity,
   ) = check(github(project = listOf(advisory("GHSA-1", POSTGRES.id, "<=42.7.15", patched, severity))), POSTGRES)
 
-  /** A GitHub whose database returns [database] for any libraries, and whose one repository publishes [project]. */
+  // A GitHub whose database returns the same for any libraries, and that has one repository
   private fun github(
     database: List<Advisory> = emptyList(),
     project: List<Advisory> = emptyList(),
