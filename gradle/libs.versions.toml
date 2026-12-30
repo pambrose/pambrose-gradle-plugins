@@ -7,6 +7,7 @@ kotlin = "2.5.0"
 kotlinter = "6.0.0"
 logback = "1.6.10"
 maven-publish = "0.37.0"
+mockk = "1.14.13"
 versions = "0.67.0"
 
 [libraries]
@@ -15,6 +16,7 @@ kotest-runner-junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref 
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 kotlinter-gradle = { module = "org.jmailen.gradle:kotlinter-gradle", version.ref = "kotlinter" }
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
+mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 
 [plugins]
 ben-manes-versions = { id = "io.github.ben-manes.versions", version.ref = "versions" }

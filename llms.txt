@@ -5,11 +5,13 @@
 ## Overview
 
 A multi-plugin Gradle convention plugin project built with Kotlin DSL. Each plugin implements
-`Plugin<Project>` and lives in `src/main/kotlin/com/pambrose/`. Plugins are registered in
+`Plugin<Project>` and, apart from `com.pambrose.advisories`, lives in `src/main/kotlin/com/pambrose/`. Plugins are registered in
 `build.gradle.kts` using a `plugin()` helper that derives the plugin ID (`com.pambrose.<id>`)
 and implementation class (`com.pambrose.<Name>`) from its arguments.
 
 Group/artifact: `com.pambrose:pambrose-gradle-plugins:1.2.0`
+
+Group/artifact: `com.pambrose:pambrose-advisories-plugin:1.3.0` (only `com.pambrose.advisories`, with no dependencies)
 
 ## Plugins
 
@@ -17,6 +19,7 @@ Group/artifact: `com.pambrose:pambrose-gradle-plugins:1.2.0`
 - `com.pambrose.publishing`: Applies `maven-publish` and `java`, generates a sources JAR, creates a `maven` publication.
 - `com.pambrose.envvar`: Loads environment variables from `.env` (configurable) into `JavaExec` and `Test` tasks. Parsed values accessible via `envvar.vars`.
 - `com.pambrose.kotlinter`: Applies the kotlinter plugin with `checkstyle` and `plain` reporters.
+- `com.pambrose.advisories`: Applied once, in the root project. Adds an `advisories` task that checks every library in each JVM module's runtime classpath against GitHub's advisory database and the advisories each library's own repository publishes. Fails when one applies, unless it is low or medium with no fixed version, and when the check can't be completed. Needs `gh`, logged in, or `GH_TOKEN`. Configurable via the `advisories` extension: `ignore(id, reason)`, `repository(library, repositories...)`, `exclude(projectPath)`, `library(coordinates)`.
 
 ## Usage
 
@@ -61,6 +64,7 @@ weekly version catalog and GitHub Actions updates after a 7-day cooldown.
 
 - `src/main/kotlin/com/pambrose/` -- Plugin implementations
 - `src/test/kotlin/com/pambrose/` -- Integration tests using GradleRunner
+- `advisories/` -- The `com.pambrose.advisories` plugin, a module and artifact of its own
 - `build.gradle.kts` -- Build config and plugin registration
 - `gradle/libs.versions.toml` -- Version catalog
 - `.github/workflows/` -- GitHub Actions workflows (tests, zizmor, Dokka)

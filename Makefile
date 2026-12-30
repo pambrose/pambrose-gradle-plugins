@@ -26,9 +26,9 @@ MAVEN_CENTRAL_ENV = \
 # `make release` publishes only from a clean, up-to-date checkout of this branch whose GitHub CI has passed.
 RELEASE_BRANCH ?= master
 GITHUB_URL := https://github.com/pambrose/pambrose-gradle-plugins
-# The artifact every publish releases to Maven Central, as com.pambrose:<artifact>, along with a plugin marker for each
-# com.pambrose.* plugin ID. release-check refuses a VERSION whose POM is already there.
-MAVEN_ARTIFACT := pambrose-gradle-plugins
+# The artifacts every publish releases to Maven Central, as com.pambrose:<artifact>, along with a plugin marker for each
+# com.pambrose.* plugin ID. release-check refuses a VERSION if the POM of any of them is already there.
+MAVEN_ARTIFACTS := pambrose-gradle-plugins pambrose-advisories-plugin
 MAVEN_CENTRAL_URL := https://repo1.maven.org/maven2/com/pambrose
 # The files steps 2 and 3 of AGENTS.md's Releasing section bump to the new version; release-check fails if one doesn't
 # mention VERSION, or still has the previous release's version where those steps bump it. Keep this list in step with
@@ -92,10 +92,10 @@ publish-maven-central: _require-version _check-gpg-env _check-maven-central-env 
 # Publishes nothing: it fails unless this checkout is fit to publish VERSION. The local checks run first, then the
 # network ones (GitHub's CI checks for HEAD, Maven Central). A bumped file also fails if it still has the previous
 # release's version (the CHANGELOG section below VERSION's) where step 2 or 3 bumps it: a plugins block's
-# id("com.pambrose.*") version, the pambrose-plugins catalog entry, or the Maven coordinate. Historical mentions, such
+# id("com.pambrose.*") version, a pambrose-* catalog entry, or a Maven coordinate. Historical mentions, such
 # as "(was 1.1.9)", don't match. And every CI check passing isn't enough, since with [skip ci] or a disabled workflow a
 # lone third-party check can be the whole list: each RELEASE_REQUIRED_JOBS job must also have run for HEAD and passed.
-# Maven Central must answer 404 for VERSION's POM; any other answer, a failed connection included, stops the check.
+# Maven Central must answer 404 for each artifact's POM at VERSION; any other answer, a failed connection included, stops the check.
 release-check: _require-version _check-gpg-env _check-maven-central-env ## Fail unless this checkout is fit to publish VERSION
 	@case "$(VERSION)" in *SNAPSHOT*|*-rc*|*-beta*|*-alpha*) \
 		echo "ERROR: $(VERSION) is a pre-release; make release publishes final versions" >&2; exit 1;; esac
@@ -117,7 +117,7 @@ release-check: _require-version _check-gpg-env _check-maven-central-env ## Fail 
 	grep -qxF "[$(VERSION)]: $(GITHUB_URL)/compare/$$prev...$(VERSION)" CHANGELOG.md \
 		|| { echo "ERROR: CHANGELOG.md has no '[$(VERSION)]: $(GITHUB_URL)/compare/$$prev...$(VERSION)' link (AGENTS.md, Releasing step 4)" >&2; exit 1; }; \
 	p=$$(printf '%s' "$$prev" | sed 's/\./\\./g'); \
-	stale=$$(grep -nE "com\.pambrose\.[a-z]+\"\) version \"$$p\"|pambrose-plugins = \"$$p\"|$(MAVEN_ARTIFACT):$$p([^0-9.]|\$$)" \
+	stale=$$(grep -nE "com\.pambrose\.[a-z]+\"\) version \"$$p\"|pambrose-[a-z-]+ = \"$$p\"|com\.pambrose:pambrose-[a-z-]+:$$p([^0-9.]|\$$)" \
 		$(RELEASE_VERSION_FILES) | sed 's/^/  /'); \
 	[ -z "$$stale" ] || { printf 'ERROR: still at the previous version, %s (AGENTS.md, Releasing steps 2-3):\n%s\n' "$$prev" "$$stale" >&2; exit 1; }
 	@tagged=$$(git rev-parse -q --verify "refs/tags/$(VERSION)^{commit}"); \
@@ -141,18 +141,20 @@ release-check: _require-version _check-gpg-env _check-maven-central-env ## Fail 
 	missing=$$(echo '$(RELEASE_REQUIRED_JOBS)' | tr ';' '\n' | sed 's/^ *//' | while read -r job; do \
 		echo "$$jobs" | grep -qFx "$$job success" || echo "  $$job"; done); \
 	[ -z "$$missing" ] || { printf 'ERROR: required CI jobs have not passed for HEAD:\n%s\n' "$$missing" >&2; exit 1; }
-	@pom="$(MAVEN_CENTRAL_URL)/$(MAVEN_ARTIFACT)/$(VERSION)/$(MAVEN_ARTIFACT)-$(VERSION).pom"; \
-	code=$$(curl -sI -o /dev/null -w '%{http_code}' "$$pom"); \
-	case "$$code" in \
-		404) ;; \
-		200) echo "ERROR: com.pambrose:$(MAVEN_ARTIFACT):$(VERSION) is already on Maven Central; bump the version" >&2; exit 1;; \
-		*) echo "ERROR: could not check Maven Central for com.pambrose:$(MAVEN_ARTIFACT):$(VERSION) (HTTP $$code)" >&2; exit 1;; \
-	esac
+	@for artifact in $(MAVEN_ARTIFACTS); do \
+		code=$$(curl -sI -o /dev/null -w '%{http_code}' "$(MAVEN_CENTRAL_URL)/$$artifact/$(VERSION)/$$artifact-$(VERSION).pom"); \
+		case "$$code" in \
+			404) ;; \
+			200) echo "ERROR: com.pambrose:$$artifact:$(VERSION) is already on Maven Central; bump the version" >&2; exit 1;; \
+			*) echo "ERROR: could not check Maven Central for com.pambrose:$$artifact:$(VERSION) (HTTP $$code)" >&2; exit 1;; \
+		esac; \
+	done
 	@echo "Ready to release $(VERSION) from $$(git rev-parse --short HEAD)"
 
 _confirm-release:
 	@echo "About to publish $(VERSION). A Maven Central release can't be removed."
-	@echo "  Maven Central: com.pambrose:$(MAVEN_ARTIFACT):$(VERSION) and the com.pambrose.* plugin markers"
+	@for artifact in $(MAVEN_ARTIFACTS); do echo "  Maven Central: com.pambrose:$$artifact:$(VERSION)"; done
+	@echo "  and the com.pambrose.* plugin markers"
 	@printf 'Continue? [y/N] ' && read ans && [ "$$ans" = "y" ] || { echo "Nothing published."; exit 1; }
 
 # Each step runs only if the one before it passed, so nothing is published until the checkout passes release-check, a

@@ -5,6 +5,26 @@ see [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
+## Unreleased
+
+**Highlights**
+
+- A new plugin, `com.pambrose.advisories`, checks the libraries a build ships
+  against security advisories. Apply it once in the root project and run
+  `./gradlew advisories`. It reads both GitHub's advisory database and the
+  advisories each library's own repository publishes, because many of those
+  never reach the database.
+- It comes in its own artifact, `com.pambrose:pambrose-advisories-plugin`,
+  which has no dependencies. Applying it doesn't change the Kotlin version of
+  the build, as the other plugins can.
+
+**Upgrade notes**
+
+- The new plugin needs the GitHub CLI, `gh`, logged in or with a `GH_TOKEN`.
+- Nothing changes for builds that use the other plugins.
+
+---
+
 ## v1.2.0 — 2026-12-15
 
 A ktlint 2.0 release. `com.pambrose.kotlinter` moves to kotlinter 6.0.0, the
