@@ -76,6 +76,7 @@ internal class GhCli(private val gh: (List<String>) -> GhResult) : GitHub {
   ): List<Advisory> =
     read(path, gh(listOf("api") + arguments)) { json -> (json as List<*>).mapNotNull { advisory(it) } }
 
+  @Suppress("TooGenericExceptionCaught") // Any failure here means the check is incomplete
   private fun <T> read(
     path: String,
     result: GhResult,

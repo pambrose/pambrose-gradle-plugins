@@ -1,0 +1,9 @@
+---
+# Codacy uses this file in place of the "Ignored files" list in its UI, which was empty when this was added.
+engines:
+  # Tests repeat literals and go without doc comments by design, so detekt checks main code only. The other tools still
+  # analyze the tests.
+  detekt:
+    exclude_paths:
+      - "src/test/**"
+      - "*/src/test/**"

@@ -68,6 +68,7 @@ abstract class AdvisoriesTask @Inject constructor(private val exec: ExecOperatio
       )
   }
 
+  @Suppress("TooGenericExceptionCaught") // Any failure here means the check is incomplete
   private fun runGh(arguments: List<String>): GhResult {
     val output = ByteArrayOutputStream()
     val error = ByteArrayOutputStream()
