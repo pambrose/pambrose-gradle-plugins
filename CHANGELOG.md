@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-30
+
 ### Added
 - `com.pambrose.advisories`, a plugin that checks the libraries a build ships against security advisories. Applied once in the root project, it adds an `advisories` task that reads GitHub's advisory database and the advisories each library's own repository publishes, through `gh`. The task fails when an advisory applies, unless it is low or medium and has no fixed version, and when the check can't be completed. The `advisories` extension ignores an advisory with a reason, names the repository of a library the plugin doesn't know, leaves out a project, or adds a library to check.
 - `com.pambrose:pambrose-advisories-plugin`, the artifact with that plugin. It is separate and has no dependencies, so applying the plugin doesn't change the version of anything else in the build. Both artifacts are released together at the same version.
@@ -287,7 +289,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Initial Gradle plugin project structure with multiple plugins and configuration files.
 - Project renamed from `common-gradle` to `gradle-plugins`.
 
-[Unreleased]: https://github.com/pambrose/pambrose-gradle-plugins/compare/1.2.0...HEAD
+[Unreleased]: https://github.com/pambrose/pambrose-gradle-plugins/compare/1.3.0...HEAD
+[1.3.0]: https://github.com/pambrose/pambrose-gradle-plugins/compare/1.2.0...1.3.0
 [1.2.0]: https://github.com/pambrose/pambrose-gradle-plugins/compare/1.1.10...1.2.0
 [1.1.10]: https://github.com/pambrose/pambrose-gradle-plugins/compare/1.1.9...1.1.10
 [1.1.9]: https://github.com/pambrose/pambrose-gradle-plugins/compare/1.1.8...1.1.9

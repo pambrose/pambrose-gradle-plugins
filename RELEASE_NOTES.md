@@ -5,7 +5,7 @@ see [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-## Unreleased
+## v1.3.0 — 2026-12-30
 
 A new plugin and a dependency refresh. The existing plugins no longer change a
 build's Kotlin version. `com.pambrose.testing` moves consuming projects to
