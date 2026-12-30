@@ -7,6 +7,9 @@ see [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
+A new plugin and a dependency refresh. `com.pambrose.testing` moves consuming
+projects to Kotest 6.3.0, which can make some tests that passed on 6.2.x fail.
+
 **Highlights**
 
 - A new plugin, `com.pambrose.advisories`, checks the libraries a build ships
@@ -17,11 +20,36 @@ see [CHANGELOG.md](CHANGELOG.md).
 - It comes in its own artifact, `com.pambrose:pambrose-advisories-plugin`,
   which has no dependencies. Applying it doesn't change the Kotlin version of
   the build, as the other plugins can.
+- Kotest bumped to 6.3.0 (was 6.2.7) and logback to 1.6.10 (was 1.6.8).
+- The workflows moved to `gradle/actions/setup-gradle` 6.5.0 (was 6.4.1) and
+  `actions/upload-pages-artifact` 5.0.1 (was 5.0.0).
 
 **Upgrade notes**
 
 - The new plugin needs the GitHub CLI, `gh`, logged in or with a `GH_TOKEN`.
-- Nothing changes for builds that use the other plugins.
+  Builds that don't apply it aren't affected by it.
+- Consuming projects that apply the Kotlin JVM plugin now get
+  `kotest-runner-junit5` 6.3.0 by default. Set
+  `pambroseTesting.kotestVersion = "6.2.7"` to keep the previous version.
+- Kotest 6.3.0 changes some test behavior. The changes most likely to matter:
+  - Projects that opt in to concurrent specs or tests now run them on multiple
+    threads, so shared mutable state can race. Sequential execution, the
+    default, is unchanged.
+  - `runInParallel` now fails the test when a task throws. Before, the
+    failure was printed and swallowed.
+  - `afterSpec` now runs even when `beforeSpec` fails.
+  - Several assertions are stricter, among them `shouldBeUUID` and the range
+    intersection matchers. `BigDecimal` percentage tolerances are no longer
+    rounded, so they can be wider or narrower than before.
+  - Libraries and extensions compiled against Kotest 6.2.x that call its
+    `config(...)` builders or `TestConfig` need to be recompiled.
+
+  The [Kotest 6.3.0 release notes](https://github.com/kotest/kotest/releases/tag/v6.3.0)
+  have the full list.
+- Consuming projects that apply the `java` plugin now get `logback-classic`
+  1.6.10 by default. Set `pambroseTesting.logbackVersion = "1.6.8"` to keep the
+  previous version.
+- No API changes to the existing plugins.
 
 ---
 

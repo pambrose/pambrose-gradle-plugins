@@ -39,7 +39,7 @@ Also available via Maven Local or version catalog (`libs.versions.toml`).
 - Kotlin Gradle Plugin 2.5.0
 - Ben-Manes Versions Plugin 0.67.0 (plugin ID `io.github.ben-manes.versions`)
 - Kotlinter 6.0.0 (ktlint 2.0)
-- Kotest 6.2.7 (tests)
+- Kotest 6.3.0 (tests)
 - JVM toolchain 17
 
 ## Build
