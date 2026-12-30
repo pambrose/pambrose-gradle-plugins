@@ -29,7 +29,7 @@ the arguments.
 
 `com.pambrose.advisories` is a module and an artifact of its own, with no runtime dependencies. **Don't add any**, and
 don't move it into the root project: every build that applies a plugin gets the dependencies of its artifact on the build
-classpath, and the root artifact's Kotlin Gradle Plugin silently raises the Kotlin version of a build that is behind it.
+classpath, and the root artifact's Kotlinter silently raises the version of a build that is behind it.
 It parses JSON with the Groovy that Gradle includes and calls GitHub through `gh`.
 
 | File                       | Purpose                                                                                  |
@@ -75,6 +75,13 @@ that exposes these as Kotlin constants. To add another such version:
    to `make versions`.
 3. Add a `const val` to the `generateBuildConfig` task's generated file in `build.gradle.kts`.
 4. Reference it from the plugin as `BuildConfig.<NAME>`.
+
+### The Kotlin Gradle Plugin
+
+**Don't make the Kotlin Gradle Plugin a dependency of the root artifact.** None of the plugins use it, and it would raise
+the Kotlin version of every build that applies one of them and is behind it. `ArtifactTest` checks the dependencies the
+artifact is published with. The functional tests get it through `functionalTestPlugins` in `build.gradle.kts`, because
+TestKit loads the plugins under test where Kotlinter can't see the Kotlin plugin that a test's build applies.
 
 ## Branches
 

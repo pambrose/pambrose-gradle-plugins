@@ -58,12 +58,26 @@ configurations.resolvable("injectedDefaultsClasspath") {
   extendsFrom(injectedDefaults.get())
 }
 
+// The Kotlin Gradle plugin, for the functional tests alone. Kotlinter uses the one that a build applies, but TestKit
+// loads the plugins under test where they can't see the plugins that a test's build applies. Don't make it a dependency
+// of the artifact: Gradle would raise the Kotlin version of every build that applies one of these plugins and is behind
+// it.
+val functionalTestPlugins = configurations.dependencyScope("functionalTestPlugins")
+val functionalTestPluginsClasspath = configurations.resolvable("functionalTestPluginsClasspath") {
+  extendsFrom(functionalTestPlugins.get())
+  attributes.addAllLater(configurations.runtimeClasspath.get().attributes)
+}
+tasks.pluginUnderTestMetadata {
+  pluginClasspath.from(functionalTestPluginsClasspath)
+}
+
 dependencies {
-  implementation(libs.kotlin.gradle.plugin)
   implementation(libs.kotlinter.gradle)
 
   testImplementation(libs.kotest.runner.junit5)
   testImplementation(libs.kotest.assertions.core)
+
+  functionalTestPlugins(libs.kotlin.gradle.plugin)
 
   injectedDefaults(libs.logback.classic)
   injectedDefaults(libs.kotest.runner.junit5)
@@ -71,6 +85,14 @@ dependencies {
 
 kotlin {
   jvmToolchain(libs.versions.jvm.get().toInt())
+}
+
+tasks.test {
+  // ArtifactTest reads the POM
+  dependsOn("generatePomFileForPluginMavenPublication")
+  inputs.file(layout.buildDirectory.file("publications/pluginMaven/pom-default.xml"))
+    .withPropertyName("pom")
+    .withPathSensitivity(PathSensitivity.NONE)
 }
 
 val generatedSrcDir = layout.buildDirectory.dir("generated/sources/buildconfig/kotlin/main")
