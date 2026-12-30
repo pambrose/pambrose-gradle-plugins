@@ -19,9 +19,8 @@ class MatchingTest : StringSpec() {
       check("1.330", "< 1.331", YES)
       check("1.331", "< 1.331", NO)
       check("4.2.16.Final", "<=4.1.136.Final", NO)
-      check("5.2.0", "5.2.0", YES)
-      check("5.2.1", "5.2.0", NO)
       check("4.2", "= 4.2.0", YES)
+      check("4.2.1", "= 4.2.0", NO)
       check("2.0", "> 2.0", NO)
     }
 
@@ -55,6 +54,15 @@ class MatchingTest : StringSpec() {
     "doesn't take a range written with a hyphen, or a wildcard, for one version" {
       listOf("2.10.0-2.18.7", "10.0.0.alpha0-10.0.1", "<= 4.x", "1.2.*", "2.0+", "[4.0,4.x]", "<= 2.18.7 (LTS)")
         .forEach { check("2.15.0", it, UNREADABLE) }
+    }
+
+    "doesn't take a version with no sign for that one alone" {
+      // GitHub's reviewers read these as 3.0.0 up to 3.1.0, and as everything before 4.1.136
+      affects("3.0.0", "3.0.0", "3.1.0") shouldBe UNREADABLE
+      affects("3.0.3", "3.0.0", "3.1.0") shouldBe UNREADABLE
+      affects("3.1.0", "3.0.0", "3.1.0") shouldBe NO
+      affects("4.1.134.Final", "4.1.135.Final", "4.1.136.Final") shouldBe UNREADABLE
+      affects("4.1.136.Final", "4.1.135.Final", "4.1.136.Final") shouldBe NO
     }
 
     "doesn't take a version joined to words it doesn't know for one version" {
@@ -157,7 +165,7 @@ class MatchingTest : StringSpec() {
 
     "a range that includes the version beats a fixed version below it, which is a typing mistake" {
       affects("4.5.20", ">= 4.3.4, <= 4.5.26", "4.5.7") shouldBe YES
-      affects("5.2.0", "5.2.0", "5.1.9") shouldBe YES
+      affects("5.2.0", "= 5.2.0", "5.1.9") shouldBe YES
     }
 
     "fixed versions that can't all be read, or compared, settle nothing" {
@@ -203,6 +211,23 @@ class MatchingTest : StringSpec() {
       checkName("org.postgresql:other", NO)
       checkName("com.other:postgresql", NO)
       checkName("other-driver", NO)
+    }
+
+    "doesn't take a mistyped group for another library's" {
+      val server = Library("org.eclipse.jetty", "jetty-server", "9.4.56")
+      // As published
+      names("org.eclipse.jetty.server:jetty-server", server) shouldBe UNREADABLE
+      names("org.eclipse:jetty-server", server) shouldBe UNREADABLE
+      names("org.eclipse.jetty.server:jetty-http", server) shouldBe NO
+      names("org.eclipse.jettyish:jetty-server", server) shouldBe NO
+      names("tools.jackson.core:jackson-core", Library("com.fasterxml.jackson.core", "jackson-core", "2.21.0")) shouldBe
+        NO
+    }
+
+    "doesn't take a multiplatform library's JVM module for another library" {
+      listOf("com.squareup.okhttp3:okhttp-jvm", "okhttp-jvm").forAll {
+        names(it, Library("com.squareup.okhttp3", "okhttp", "5.3.0")) shouldBe UNREADABLE
+      }
     }
 
     "doesn't guess at a name it can't read" {
