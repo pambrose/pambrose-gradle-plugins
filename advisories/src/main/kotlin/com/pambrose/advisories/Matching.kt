@@ -1,12 +1,12 @@
 package com.pambrose.advisories
 
-import kotlin.text.RegexOption.IGNORE_CASE
-
 /**
  * The answer to a question about text a maintainer typed by hand. What can't be read is never taken for a no, because
  * the library would then pass without having been checked.
+ *
+ * They are in order, so the highest of several answers whether any is a yes, and the lowest whether all are.
  */
-internal enum class Answer { YES, NO, UNREADABLE }
+internal enum class Answer { NO, UNREADABLE, YES }
 
 /**
  * Whether an advisory that gives [range] and the fixed versions [patched] affects [version].
@@ -28,7 +28,7 @@ internal fun affects(
   val answers = alternatives.groupBy { it.includes(mine) }
   val including = answers[Answer.YES].orEmpty()
   return when {
-    including.isEmpty() -> if (Answer.UNREADABLE in answers) Answer.UNREADABLE else Answer.NO
+    including.isEmpty() -> answers.keys.max()
     Answer.UNREADABLE in answers || including.any { it.hasUpperLimit } -> Answer.YES
     isFixed(mine, patched) { fix -> including.all { it.startsBefore(fix) } } -> Answer.NO
     else -> Answer.YES
@@ -57,17 +57,15 @@ internal fun names(
   library: Library,
   repository: String? = null,
 ): Answer {
-  val ours = listOfNotNull(library, library.multiplatform).flatMap { listOf(it.id, it.name, it.group) }
-  val answers =
-    packageName.orEmpty().split(",").map { it.trim() }.map { name ->
-      when {
-        ours.any { it.equals(name, ignoreCase = true) } -> Answer.YES
-        name.equals(repository?.substringAfter('/'), ignoreCase = true) -> Answer.UNREADABLE
-        OTHER_LIBRARY.matches(name) -> Answer.NO
-        else -> Answer.UNREADABLE
-      }
+  val ours = library.identities.flatMap { listOf(it.id, it.name, it.group) }
+  return packageName.orEmpty().split(",").map { it.trim() }.maxOf { name ->
+    when {
+      ours.any { it.equals(name, ignoreCase = true) } -> Answer.YES
+      name.equals(repository?.substringAfter('/'), ignoreCase = true) -> Answer.UNREADABLE
+      OTHER_LIBRARY.matches(name) -> Answer.NO
+      else -> Answer.UNREADABLE
     }
-  return listOf(Answer.YES, Answer.UNREADABLE).firstOrNull { it in answers } ?: Answer.NO
+  }
 }
 
 // Coordinates, or a hyphenated name such as netty-codec. A word like Netty may mean the whole project
@@ -77,15 +75,17 @@ private class Bound(
   val comparison: String,
   val version: Version,
 ) {
-  fun admits(candidate: Version): Boolean? {
-    val order = candidate.compare(version) ?: return null
-    return when (comparison) {
-      "<" -> order < 0
-      "<=" -> order <= 0
-      ">" -> order > 0
-      ">=" -> order >= 0
-      else -> order == 0
-    }
+  fun admits(candidate: Version): Answer {
+    val order = candidate.compare(version) ?: return Answer.UNREADABLE
+    val admitted =
+      when (comparison) {
+        "<" -> order < 0
+        "<=" -> order <= 0
+        ">" -> order > 0
+        ">=" -> order >= 0
+        else -> order == 0
+      }
+    return if (admitted) Answer.YES else Answer.NO
   }
 }
 
@@ -95,19 +95,9 @@ private class Bounds(private val bounds: List<Bound>) {
   fun startsBefore(fix: Version) =
     bounds.filter { it.comparison.startsWith(">") }.all { (fix.compare(it.version) ?: -1) > 0 }
 
-  fun includes(version: Version): Answer {
-    val answers = bounds.map { it.admits(version) }
-    return when {
-      false in answers -> Answer.NO
-      null in answers -> Answer.UNREADABLE
-      else -> Answer.YES
-    }
-  }
+  fun includes(version: Version): Answer = bounds.minOfOrNull { it.admits(version) } ?: Answer.YES
 }
 
-private val MENTION =
-  Regex("""(\d+(?:\.\d+)*)(\.[xX*+])?([.-]?(?:alpha|beta|milestone|m|rc|cr)\d*(?![A-Za-z\d]))?""", IGNORE_CASE)
-private val BUILD_DATE = Regex("""\.v\d{6,}""")
 private val BOUND = Regex("""(<=|>=|<|>|=)?\s*(\S+)""")
 private val INTERVAL = Regex("""([\[(])\s*([^\s,\[\]()]*)\s*,\s*([^\s,\[\]()]*)\s*([])])""")
 private val INTERVALS = Regex("""$INTERVAL(\s*[,U]\s*$INTERVAL)*""")
@@ -151,16 +141,11 @@ private fun isFixed(
   return fixed.all { (version.compare(it) ?: -1) >= 0 } && fixed.any(counts)
 }
 
-/** Whether [fix] is at or after every version that [range], which can't be read, mentions. 4.x is all of 4. */
+/** Whether [fix] is at or after every version that [range], which can't be read, mentions. */
 private fun isPast(
   fix: Version,
   range: String,
-): Boolean =
-  MENTION.findAll(range.replace(BUILD_DATE, "")).all { mention ->
-    val (numbers, wildcard, preRelease) = mention.destructured
-    val last = Version.parse(if (wildcard.isEmpty()) numbers + preRelease else "$numbers.${Int.MAX_VALUE}")
-    last != null && (fix.compare(last) ?: -1) >= 0
-  }
+): Boolean = Version.mentionedIn(range).all { (fix.compare(it) ?: -1) >= 0 }
 
 /** The words of a list of fixed versions such as `>= 4.2.22, 4.1.142` or `{4.5.30,5.1.5}`. */
 private fun words(patched: String?): List<String> =

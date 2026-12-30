@@ -9,6 +9,8 @@ import io.kotest.matchers.string.shouldContain
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit.SECONDS
 
 class AdvisoryCheckTest : StringSpec() {
   init {
@@ -22,13 +24,6 @@ class AdvisoryCheckTest : StringSpec() {
         fixedIn shouldBe null
         note shouldBe null
       }
-    }
-
-    "a withdrawn advisory doesn't apply" {
-      val withdrawn = advisory("GHSA-642r-3gj9-2pj5", JACKSON.id, "< 99").copy(withdrawn = true)
-
-      check(github(database = listOf(withdrawn), project = listOf(withdrawn)), JACKSON) shouldBe nothing()
-        .copy(advisories = 1)
     }
 
     "a project's own advisory applies when the database doesn't have it" {
@@ -64,12 +59,11 @@ class AdvisoryCheckTest : StringSpec() {
       check(github, PROTOBUF).failing.shouldBeEmpty()
     }
 
-    "a match stands when the database's entry leaves the library out, isn't reviewed or is withdrawn" {
+    "a match stands when the database's entry leaves the library out or isn't reviewed" {
       val project = advisory("GHSA-2m67-wjpj-xhg9", JACKSON.id, ">= 2.19.0, < 2.21.2", "2.21.2")
       listOf(
         advisory(project.id, "tools.jackson.core:jackson-core", "< 3.1.1").copy(reviewed = true),
         advisory(project.id, JACKSON.id, "< 2.0"),
-        advisory(project.id, JACKSON.id, "< 2.0").copy(reviewed = true, withdrawn = true),
       ).forEach { entry ->
         val github = github(project = listOf(project))
         every { github.databaseAdvisory(project.id) } returns entry
@@ -114,30 +108,23 @@ class AdvisoryCheckTest : StringSpec() {
     }
 
     "a low or medium advisory with no fixed version is listed, and any other fails" {
-      fun result(
-        severity: Severity,
-        patched: String?,
-      ) = check(github(project = listOf(advisory("GHSA-1", POSTGRES.id, "<=42.7.15", patched, severity))), POSTGRES)
-
       listOf(Severity.LOW, Severity.MEDIUM).forEach {
-        result(it, "").run {
+        fixedIn("", it).run {
           failing.shouldBeEmpty()
           listed.map { match -> match.library } shouldBe listOf(POSTGRES)
         }
-        result(it, "42.7.16").failing.map { match -> match.fixedIn } shouldBe listOf("42.7.16")
+        fixedIn("42.7.16", it).failing.map { match -> match.fixedIn } shouldBe listOf("42.7.16")
       }
       listOf(Severity.HIGH, Severity.CRITICAL, Severity.UNKNOWN).forEach {
-        result(it, "").failing.map { match -> match.library } shouldBe listOf(POSTGRES)
+        fixedIn("", it).failing.map { match -> match.library } shouldBe listOf(POSTGRES)
       }
     }
 
     "a fixed version that can't be read is still a fix, so a low advisory with one fails" {
       listOf("42.7.x", "42.7.2").forEach {
-        check(github(project = listOf(advisory("GHSA-1", POSTGRES.id, "<=42.7.15", it, Severity.LOW))), POSTGRES)
-          .failing.map { match -> match.fixedIn } shouldBe listOf(it)
+        fixedIn(it, Severity.LOW).failing.map { match -> match.fixedIn } shouldBe listOf(it)
       }
-      check(github(project = listOf(advisory("GHSA-1", POSTGRES.id, "<=42.7.15", "None", Severity.LOW))), POSTGRES)
-        .listed.map { match -> match.fixedIn } shouldBe listOf(null)
+      fixedIn("None", Severity.LOW).listed.map { match -> match.fixedIn } shouldBe listOf(null)
     }
 
     "an ignored advisory doesn't fail, and an ignore that matches nothing is reported" {
@@ -234,6 +221,21 @@ class AdvisoryCheckTest : StringSpec() {
       shouldThrow<IncompleteCheckException> { check(github, JACKSON) }.message shouldContain "no network"
     }
 
+    "asks the database and the repositories at the same time" {
+      val github = github()
+      val repositoryAsked = CountDownLatch(1)
+      every { github.projectAdvisories("x/shared") } answers {
+        repositoryAsked.countDown()
+        emptyList()
+      }
+      every { github.databaseAdvisories(any()) } answers {
+        if (!repositoryAsked.await(5, SECONDS)) throw IncompleteCheckException("the repository wasn't asked meanwhile")
+        emptyList()
+      }
+
+      check(github, JACKSON) shouldBe nothing()
+    }
+
     "reads each repository once, and counts what it read" {
       val github = github(project = listOf(advisory("GHSA-1", "x:y", "< 1"), advisory("GHSA-2", "x:y", "< 1")))
 
@@ -263,6 +265,12 @@ class AdvisoryCheckTest : StringSpec() {
     vararg libraries: Library,
     ignored: Map<String, String> = emptyMap(),
   ) = AdvisoryCheck(github, LIST, ignored).run(libraries.associateWith { setOf(":app") })
+
+  /** The result for a library with one advisory, of this [severity] and with [patched] as its fixed versions. */
+  private fun fixedIn(
+    patched: String,
+    severity: Severity,
+  ) = check(github(project = listOf(advisory("GHSA-1", POSTGRES.id, "<=42.7.15", patched, severity))), POSTGRES)
 
   /** A GitHub whose database returns [database] for any libraries, and whose one repository publishes [project]. */
   private fun github(

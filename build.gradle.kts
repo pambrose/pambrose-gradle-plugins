@@ -17,7 +17,33 @@ val groupId = group.toString()
 val artifactId = "pambrose-gradle-plugins"
 val githubUrl = "https://github.com/pambrose/$artifactId"
 
-findProperty("overrideVersion")?.toString()?.let { version = it }
+// What this project and the advisories module share. What their POMs have in common is in gradle.properties.
+allprojects {
+  findProperty("overrideVersion")?.toString()?.let { version = it }
+
+  tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+    testLogging {
+      events = setOf(TestLogEvent.PASSED, TestLogEvent.SKIPPED, TestLogEvent.FAILED, TestLogEvent.STANDARD_ERROR)
+      exceptionFormat = TestExceptionFormat.FULL
+      showStandardStreams = false
+    }
+  }
+
+  // Skip signing when no GPG key is provided (e.g., local publishing)
+  tasks.withType<Sign>().configureEach {
+    isEnabled = project.findProperty("signingInMemoryKey") != null
+  }
+
+  // Fix implicit dependency: plugin marker publications need explicit dependency on signing
+  tasks.withType<PublishToMavenRepository>().configureEach {
+    dependsOn(tasks.withType<Sign>())
+  }
+
+  tasks.withType<PublishToMavenLocal>().configureEach {
+    dependsOn(tasks.withType<Sign>())
+  }
+}
 
 repositories {
   mavenCentral()
@@ -74,15 +100,6 @@ val generateBuildConfig = tasks.register("generateBuildConfig") {
 
 sourceSets.main {
   kotlin.srcDir(generateBuildConfig)
-}
-
-tasks.test {
-  useJUnitPlatform()
-  testLogging {
-    events = setOf(TestLogEvent.PASSED, TestLogEvent.SKIPPED, TestLogEvent.FAILED, TestLogEvent.STANDARD_ERROR)
-    exceptionFormat = TestExceptionFormat.FULL
-    showStandardStreams = false
-  }
 }
 
 tasks.withType<DependencyUpdatesTask> {
@@ -147,41 +164,8 @@ mavenPublishing {
   pom {
     name.set(artifactId)
     description.set("Helpful Gradle plugins for Java and Kotlin projects")
-    url.set(githubUrl)
-    licenses {
-      license {
-        name.set("Apache License 2.0")
-        url.set("https://www.apache.org/licenses/LICENSE-2.0")
-      }
-    }
-    developers {
-      developer {
-        id.set("pambrose")
-        name.set("Paul Ambrose")
-        email.set("paul@pambrose.com")
-      }
-    }
-    scm {
-      connection.set("scm:git:git://github.com/pambrose/$artifactId.git")
-      developerConnection.set("scm:git:ssh://github.com/pambrose/$artifactId.git")
-      url.set(githubUrl)
-    }
   }
 
   publishToMavenCentral(automaticRelease = true)
   signAllPublications()
-}
-
-// Skip signing when no GPG key is provided (e.g., local publishing)
-tasks.withType<Sign>().configureEach {
-  isEnabled = project.findProperty("signingInMemoryKey") != null
-}
-
-// Fix implicit dependency: plugin marker publications need explicit dependency on signing
-tasks.withType<PublishToMavenRepository>().configureEach {
-  dependsOn(tasks.withType<Sign>())
-}
-
-tasks.withType<PublishToMavenLocal>().configureEach {
-  dependsOn(tasks.withType<Sign>())
 }

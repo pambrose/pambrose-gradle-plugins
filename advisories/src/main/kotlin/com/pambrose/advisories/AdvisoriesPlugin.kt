@@ -29,12 +29,15 @@ class AdvisoriesPlugin : Plugin<Project> {
         }
     }
 
+    // Read only once the build script has run, so that it can exclude projects after applying the plugin
+    val included = project.provider { lists - extension.excluded.get() }
     project.tasks.register("advisories", AdvisoriesTask::class.java) {
       group = "verification"
       description = "Checks the libraries this build ships against GitHub's security advisories."
-      projects.set(extension.excluded.map { excluded -> (lists.keys - excluded).sorted() })
-      // Only once the build script has run, so that it can exclude projects after applying the plugin
-      reports.from(Callable { (lists - extension.excluded.get()).values.map { list -> list.flatMap { it.report } } })
+      // By path, which makes Gradle configure each project first, with configure on demand too
+      dependsOn(Callable { included.get().keys.map { "${it.removeSuffix(":")}:shippedLibraries" } })
+      projects.set(included.map { it.keys.sorted() })
+      reports.from(Callable { included.get().values.map { list -> list.flatMap { it.report } } })
       libraries.set(extension.libraries)
       ignored.set(extension.ignored)
       repositories.set(extension.repositories)

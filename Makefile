@@ -92,7 +92,7 @@ publish-maven-central: _require-version _check-gpg-env _check-maven-central-env 
 # Publishes nothing: it fails unless this checkout is fit to publish VERSION. The local checks run first, then the
 # network ones (GitHub's CI checks for HEAD, Maven Central). A bumped file also fails if it still has the previous
 # release's version (the CHANGELOG section below VERSION's) where step 2 or 3 bumps it: a plugins block's
-# id("com.pambrose.*") version, either pambrose-* catalog entry, or a Maven coordinate. Historical mentions, such
+# id("com.pambrose.*") version, a pambrose-* catalog entry, or a Maven coordinate. Historical mentions, such
 # as "(was 1.1.9)", don't match. And every CI check passing isn't enough, since with [skip ci] or a disabled workflow a
 # lone third-party check can be the whole list: each RELEASE_REQUIRED_JOBS job must also have run for HEAD and passed.
 # Maven Central must answer 404 for each artifact's POM at VERSION; any other answer, a failed connection included, stops the check.
@@ -117,8 +117,7 @@ release-check: _require-version _check-gpg-env _check-maven-central-env ## Fail 
 	grep -qxF "[$(VERSION)]: $(GITHUB_URL)/compare/$$prev...$(VERSION)" CHANGELOG.md \
 		|| { echo "ERROR: CHANGELOG.md has no '[$(VERSION)]: $(GITHUB_URL)/compare/$$prev...$(VERSION)' link (AGENTS.md, Releasing step 4)" >&2; exit 1; }; \
 	p=$$(printf '%s' "$$prev" | sed 's/\./\\./g'); \
-	artifacts=$$(echo $(MAVEN_ARTIFACTS) | tr ' ' '|'); \
-	stale=$$(grep -nE "com\.pambrose\.[a-z]+\"\) version \"$$p\"|pambrose-(plugins|advisories) = \"$$p\"|($$artifacts):$$p([^0-9.]|\$$)" \
+	stale=$$(grep -nE "com\.pambrose\.[a-z]+\"\) version \"$$p\"|pambrose-[a-z-]+ = \"$$p\"|com\.pambrose:pambrose-[a-z-]+:$$p([^0-9.]|\$$)" \
 		$(RELEASE_VERSION_FILES) | sed 's/^/  /'); \
 	[ -z "$$stale" ] || { printf 'ERROR: still at the previous version, %s (AGENTS.md, Releasing steps 2-3):\n%s\n' "$$prev" "$$stale" >&2; exit 1; }
 	@tagged=$$(git rev-parse -q --verify "refs/tags/$(VERSION)^{commit}"); \

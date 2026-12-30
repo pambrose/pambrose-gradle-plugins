@@ -78,13 +78,7 @@ class AdvisoriesPluginTest : StringSpec() {
 
     "leaves an excluded project out, though it can't be resolved" {
       val build = Build("""exclude(":broken")""")
-      build.project.module(
-        ":broken",
-        """
-        plugins { `java-library` }
-        dependencies { implementation("com.example:missing:1.0") }
-        """.trimIndent(),
-      )
+      build.project.javaModule(":broken", """implementation("com.example:missing:1.0")""")
 
       build.pass().run {
         this shouldContain "in 1 module"
@@ -105,13 +99,7 @@ class AdvisoriesPluginTest : StringSpec() {
 
     "names every project that ships a library, and every advisory that applies to it" {
       val build = Build()
-      build.project.module(
-        ":web",
-        """
-        plugins { `java-library` }
-        dependencies { implementation("com.example:lib:1.0") }
-        """.trimIndent(),
-      )
+      build.project.javaModule(":web", """implementation("com.example:lib:1.0")""")
       build.projectAdvisories(advisory(ID, "< 1.1", "1.1", "low"), advisory("GHSA-bbbb-bbbb-bbbb", "< 2", "2"))
 
       build.fail().run {
@@ -125,6 +113,13 @@ class AdvisoriesPluginTest : StringSpec() {
         this shouldContain "in 2 modules"
         this shouldContain ": 2 advisories apply"
       }
+    }
+
+    "checks a project with a space in its name" {
+      val build = Build().apply { projectAdvisories(advisory(ID, "< 1.1", "1.1")) }
+      build.project.javaModule(":my web", """implementation("com.example:lib:1.0")""")
+
+      build.fail() shouldContain "com.example:lib:1.0 (:app, :my web)"
     }
 
     "prints an advisory's text on one line, without control characters" {
@@ -168,7 +163,7 @@ class AdvisoriesPluginTest : StringSpec() {
         .fail("-Dorg.gradle.configureondemand=true") shouldContain "com.example:lib:1.0 (:app)"
     }
 
-    "fails when configure on demand leaves a project out, which running the task by its path does" {
+    "checks every project with configure on demand when the task is run by its path" {
       val build = Build()
       build.project.build(
         """
@@ -182,7 +177,7 @@ class AdvisoriesPluginTest : StringSpec() {
       )
 
       build.project.runner(":advisories", "-Padvisories.gh=${build.gh}", "-Dorg.gradle.configureondemand=true")
-        .buildAndFail().output shouldContain "Gradle hasn't configured :app, so there is no telling what it ships"
+        .build().output shouldContain "Checked 2 libraries in 2 modules"
     }
   }
 
@@ -210,7 +205,7 @@ class AdvisoriesPluginTest : StringSpec() {
         }
         """.trimIndent(),
       )
-      project.module(":app", "plugins { `java-library` }\ndependencies { $dependency }\n")
+      project.javaModule(":app", dependency)
       databaseAdvisories()
       projectAdvisories()
       gh.writeText(

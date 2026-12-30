@@ -7,10 +7,20 @@ import org.gradle.testkit.runner.GradleRunner
 /** A Gradle build in a temporary folder, with a Maven repository of its own to resolve made-up libraries from. */
 internal class TestProject {
   val dir: File = createTempDirectory("advisories").toFile().canonicalFile
-  private val modules = mutableListOf<String>()
+  private val settings = dir.resolve("settings.gradle.kts")
 
   init {
-    writeSettings()
+    settings.writeText(
+      """
+      dependencyResolutionManagement {
+        repositories {
+          maven { url = uri("repo") }
+          mavenCentral()
+        }
+      }
+      rootProject.name = "test-project"
+      """.trimIndent(),
+    )
     build("""plugins { id("com.pambrose.advisories") }""")
   }
 
@@ -42,11 +52,16 @@ internal class TestProject {
     path: String,
     script: String,
   ) {
-    modules += path
+    settings.appendText("\ninclude(\"$path\")")
     val folder = dir.resolve(path.removePrefix(":").replace(':', '/')).apply { mkdirs() }
     folder.resolve("build.gradle.kts").writeText(script)
-    writeSettings()
   }
+
+  /** Adds the Java library module at [path], with [dependencies]. */
+  fun javaModule(
+    path: String,
+    dependencies: String,
+  ) = module(path, "plugins { `java-library` }\ndependencies {\n${dependencies.trimIndent()}\n}\n")
 
   /** What the project in [folder] was found to ship. */
   fun shipped(folder: String = "app"): String = dir.resolve("$folder/build/advisories/shipped.txt").readText()
@@ -56,20 +71,6 @@ internal class TestProject {
       .withProjectDir(dir)
       .withPluginClasspath()
       .withArguments(arguments.toList())
-
-  private fun writeSettings() {
-    dir.resolve("settings.gradle.kts").writeText(
-      """
-      dependencyResolutionManagement {
-        repositories {
-          maven { url = uri("repo") }
-          mavenCentral()
-        }
-      }
-      rootProject.name = "test-project"
-      """.trimIndent() + modules.joinToString("") { "\ninclude(\"$it\")" },
-    )
-  }
 
   private fun xml(coordinates: String): String {
     val (group, name, version) = coordinates.split(":")

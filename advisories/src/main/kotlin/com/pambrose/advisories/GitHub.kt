@@ -21,13 +21,15 @@ internal data class Advisory(
   val packages: List<AffectedPackage>,
   /** Whether GitHub has checked it, which only its database's advisories can be. */
   val reviewed: Boolean = false,
-  val withdrawn: Boolean = false,
 )
 
 /** The check couldn't be finished, so there is no telling whether an advisory applies. */
 internal class IncompleteCheckException(message: String) : GradleException("The check is incomplete: $message")
 
-/** Where advisories come from. Each function throws [IncompleteCheckException] when it can't answer. */
+/**
+ * Where advisories come from, leaving out any that were withdrawn. Each function throws [IncompleteCheckException] when
+ * it can't answer.
+ */
 internal interface GitHub {
   /** The advisories in GitHub's database that cover any of [libraries] at the versions given. */
   fun databaseAdvisories(libraries: Collection<Library>): List<Advisory>
@@ -71,7 +73,7 @@ internal class GhCli(private val gh: (List<String>) -> GhResult) : GitHub {
   private fun list(
     path: String,
     arguments: List<String>,
-  ): List<Advisory> = read(path, gh(listOf("api") + arguments)) { json -> (json as List<*>).map { advisory(it) } }
+  ): List<Advisory> = read(path, gh(listOf("api") + arguments)) { json -> (json as List<*>).mapNotNull { advisory(it) } }
 
   private fun <T> read(
     path: String,
@@ -92,7 +94,8 @@ internal class GhCli(private val gh: (List<String>) -> GhResult) : GitHub {
     }
   }
 
-  private fun advisory(json: Any?): Advisory {
+  /** The advisory in [json], or null when it was withdrawn. */
+  private fun advisory(json: Any?): Advisory? {
     val fields = json as Map<*, *>
     val packages = (fields["vulnerabilities"] as List<*>?).orEmpty().map { it as Map<*, *> }
     return Advisory(
@@ -112,8 +115,7 @@ internal class GhCli(private val gh: (List<String>) -> GhResult) : GitHub {
           ).takeUnless { (details["ecosystem"] as String?)?.lowercase() in OTHER_ECOSYSTEMS }
         },
       reviewed = fields["type"] == "reviewed",
-      withdrawn = fields["withdrawn_at"] != null,
-    )
+    ).takeIf { fields["withdrawn_at"] == null }
   }
 
   private companion object {

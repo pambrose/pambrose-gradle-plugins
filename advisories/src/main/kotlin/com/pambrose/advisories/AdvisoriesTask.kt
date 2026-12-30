@@ -46,9 +46,7 @@ abstract class AdvisoriesTask @Inject constructor(private val exec: ExecOperatio
 
   @TaskAction
   fun check() {
-    val shippedBy =
-      reports.files.flatMap { it.readLines() }.filter { it.isNotEmpty() }
-        .map { line -> line.split(" ").let { (project, library) -> Library.parse(library) to project } }
+    val shippedBy = reports.files.flatMap { it.readLines() }.map(::shippedLibrary)
     if (shippedBy.isEmpty())
       throw GradleException("No shipped libraries were found in any project, so there was nothing to check")
 
@@ -60,7 +58,7 @@ abstract class AdvisoriesTask @Inject constructor(private val exec: ExecOperatio
     val result = AdvisoryCheck(GhCli(::runGh), list, ignored.get()).run(shipped)
 
     val checked = shippedBy.map { (_, project) -> project }.toSet()
-    print(result, checked, projects.get() - checked)
+    print(result, checked)
     val failing = result.failing.advisories()
     if (failing > 0)
       throw GradleException(
@@ -91,7 +89,6 @@ abstract class AdvisoriesTask @Inject constructor(private val exec: ExecOperatio
   private fun print(
     result: CheckResult,
     checked: Set<String>,
-    shipNothing: List<String>,
   ) {
     if (result.listed.isNotEmpty()) {
       say("These are low or medium and have no fixed version, so they don't fail the build:")
@@ -118,6 +115,7 @@ abstract class AdvisoriesTask @Inject constructor(private val exec: ExecOperatio
         "GitHub's database and ${count(result.advisories, "advisory", "advisories")} from " +
         "${count(result.repositories, "repository", "repositories")}: ${outcome.joinToString()}",
     )
+    val shipNothing = projects.get() - checked
     if (shipNothing.isNotEmpty())
       say("No JVM libraries to check in: " + shipNothing.joinToString { if (it == ":") "root project" else it })
   }
@@ -146,7 +144,7 @@ abstract class AdvisoriesTask @Inject constructor(private val exec: ExecOperatio
     /** How many different advisories these are, since one can cover several libraries. */
     fun List<Match>.advisories() = distinctBy { it.advisory.id }.size
 
-    fun applies(advisories: Int) = if (advisories == 1) "1 advisory applies" else "$advisories advisories apply"
+    fun applies(advisories: Int) = count(advisories, "advisory applies", "advisories apply")
 
     fun count(
       number: Int,

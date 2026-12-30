@@ -1,8 +1,8 @@
 package com.pambrose.advisories
 
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.inspectors.forAll
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 
@@ -13,6 +13,15 @@ class RepositoryListTest : StringSpec() {
 
       list.repositoriesFor(Library("a", "special", "1")) shouldBe listOf("x/special", "y/other")
       list.repositoriesFor(Library("a", "plain", "1")) shouldBe listOf("x/group")
+    }
+
+    "a multiplatform library's entry covers its JVM module, unless that has its own" {
+      val list = RepositoryList.parse("a = x/group\na:multi = x/multi\na:own = x/own\na:own-jvm = x/jvm")
+
+      list.repositoriesFor(Library("a", "multi-jvm", "1")) shouldBe listOf("x/multi")
+      list.repositoriesFor(Library("a", "own-jvm", "1")) shouldBe listOf("x/jvm")
+      list.repositoriesFor(Library("a", "other-jvm", "1")) shouldBe listOf("x/group")
+      list.repositoriesFor(Library("b", "multi-jvm", "1")) shouldBe null
     }
 
     "tells a library that isn't listed from one that has no repository" {
@@ -74,7 +83,7 @@ class RepositoryListTest : StringSpec() {
         "io.micrometer:micrometer-tracing",
         "org.kohsuke:libpam4j",
         "org.webjars.npm:react",
-      ).forEach { withClue(it) { lookUp(it) shouldBe null } }
+      ).forAll { lookUp(it) shouldBe null }
     }
   }
 }

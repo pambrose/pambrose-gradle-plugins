@@ -5,6 +5,7 @@ import com.pambrose.advisories.Answer.UNREADABLE
 import com.pambrose.advisories.Answer.YES
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.inspectors.forAll
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 
@@ -82,12 +83,10 @@ class MatchingTest : StringSpec() {
     }
 
     "the fixed versions decide when the range has no upper limit or can't be read" {
-      listOf(">= 2.0", "[2.0,)", "All", null).forEach { range ->
-        withClue(range) {
-          affects("3.1", range, "2.8.4, 3.1") shouldBe NO
-          affects("2.9", range, "2.8.4, 3.1") shouldNotBe NO
-          affects("3.1", range, "") shouldNotBe NO
-        }
+      listOf(">= 2.0", "[2.0,)", "All", null).forAll { range ->
+        affects("3.1", range, "2.8.4, 3.1") shouldBe NO
+        affects("2.9", range, "2.8.4, 3.1") shouldNotBe NO
+        affects("3.1", range, "") shouldNotBe NO
       }
       affects("4.2.23.Final", "<= 4.2.21.Final, <= 4.1.141.Final", ">= 4.2.22.Final, >) 4.1.142.Final") shouldBe NO
       affects("4.5.40", "[4.0.0,", "{4.5.30,5.1.5}") shouldBe UNREADABLE
@@ -100,8 +99,8 @@ class MatchingTest : StringSpec() {
       affects("2.18.8", "2.10.0-2.18.7", "2.17.3, 2.18.8") shouldBe NO
       affects("2.18.8", "before 2.18.8", "2.18.8") shouldBe NO
       affects("9.4.40", "before 9.4.38.v20210224", "9.4.39") shouldBe NO
-      listOf("4.x", "4.2.x", "4.2.*", "4.2.+", "<= 5, <= 4.1.132", "4.2+").forEach {
-        withClue(it) { affects("4.2.5", it, "4.1.133") shouldBe UNREADABLE }
+      listOf("4.x", "4.2.x", "4.2.*", "4.2.+", "<= 5, <= 4.1.132", "4.2+").forAll {
+        affects("4.2.5", it, "4.1.133") shouldBe UNREADABLE
       }
       affects("5.0", "4.2+", "4.1.133") shouldBe UNREADABLE
     }
@@ -112,8 +111,8 @@ class MatchingTest : StringSpec() {
       affects("12.1.16", range, patched) shouldBe NO
       affects("12.0.0.beta0", range, patched) shouldBe NO
       affects("12.0.0.alpha2", range, patched) shouldBe UNREADABLE
-      listOf("4.2to5.1", "4.2.to.5.1", "4.2-to-5.1", "4.2-through-5.1").forEach {
-        withClue(it) { affects("5.0", it, "4.3") shouldBe UNREADABLE }
+      listOf("4.2to5.1", "4.2.to.5.1", "4.2-to-5.1", "4.2-through-5.1").forAll {
+        affects("5.0", it, "4.3") shouldBe UNREADABLE
       }
 
       check("12.1.16", ">= 12.0.0alpha0, < 12.0.0.beta0", NO)
@@ -133,8 +132,8 @@ class MatchingTest : StringSpec() {
     }
 
     "fixed versions that can't all be read, or compared, settle nothing" {
-      listOf("None", "", null, "2.8.4, 3.x", "2.8.4 (3.2 later)", "2.8.4 or newer", "3.1.SP1").forEach { patched ->
-        withClue(patched) { affects("3.1", "All", patched) shouldBe UNREADABLE }
+      listOf("None", "", null, "2.8.4, 3.x", "2.8.4 (3.2 later)", "2.8.4 or newer", "3.1.SP1").forAll { patched ->
+        affects("3.1", "All", patched) shouldBe UNREADABLE
       }
       affects("4.2.0", "All", "4.1.140, 5") shouldBe UNREADABLE
       affects("1.3.0-beta", "All", "1.3.0") shouldBe UNREADABLE
@@ -165,8 +164,8 @@ class MatchingTest : StringSpec() {
 
     "a multiplatform library's advisories are for its JVM module too" {
       val jvm = Library("io.ktor", "ktor-server-cio-jvm", "3.0.0")
-      listOf("io.ktor:ktor-server-cio", "ktor-server-cio", "io.ktor:ktor-server-cio-jvm").forEach {
-        withClue(it) { names(it, jvm) shouldBe YES }
+      listOf("io.ktor:ktor-server-cio", "ktor-server-cio", "io.ktor:ktor-server-cio-jvm").forAll {
+        names(it, jvm) shouldBe YES
       }
       names("io.ktor:ktor-server", jvm) shouldBe NO
     }

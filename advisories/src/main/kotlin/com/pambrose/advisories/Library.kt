@@ -10,10 +10,10 @@ internal data class Library(
   val id: String get() = "$group:$name"
 
   /**
-   * The multiplatform library that this is the JVM module of, if its name says so. Advisories usually name that one,
-   * and a build can ship the JVM module alone.
+   * This library, and the multiplatform one it is the JVM module of, if its name says so. Advisories usually name that
+   * one, and a build can ship the JVM module alone.
    */
-  val multiplatform: Library? get() = if (name.endsWith("-jvm")) copy(name = name.removeSuffix("-jvm")) else null
+  val identities: List<Library> get() = listOf(name, name.removeSuffix("-jvm")).distinct().map { copy(name = it) }
 
   override fun toString() = "$id:$version"
 

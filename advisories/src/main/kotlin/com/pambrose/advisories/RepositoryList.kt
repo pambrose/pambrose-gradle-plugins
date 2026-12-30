@@ -3,7 +3,8 @@ package com.pambrose.advisories
 /** The GitHub repositories that publish each library's advisories, by `group` or `group:name`. */
 internal class RepositoryList(private val entries: Map<String, List<String>>) {
   /** Null when [library] isn't listed, and empty when its project has no repository that could publish any. */
-  fun repositoriesFor(library: Library): List<String>? = entries[library.id] ?: entries[library.group]
+  fun repositoriesFor(library: Library): List<String>? =
+    library.identities.firstNotNullOfOrNull { entries[it.id] } ?: entries[library.group]
 
   /** This list with [more] added, whose entries win. */
   operator fun plus(more: Map<String, List<String>>) = RepositoryList(entries + more)

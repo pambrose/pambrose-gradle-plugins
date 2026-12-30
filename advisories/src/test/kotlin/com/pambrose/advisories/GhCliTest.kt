@@ -1,8 +1,8 @@
 package com.pambrose.advisories
 
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.inspectors.forAll
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
@@ -43,13 +43,6 @@ class GhCliTest : StringSpec() {
             "package": { "ecosystem": "maven", "name": "io.jsonwebtoken:jjwt-impl" },
             "vulnerable_version_range": "<= 0.13.0", "first_patched_version": null, "vulnerable_functions": []
           }]
-        }, {
-          "ghsa_id": "GHSA-642r-3gj9-2pj5", "severity": "high", "summary": "Duplicate", "html_url": "https://x",
-          "type": "unreviewed", "withdrawn_at": "2026-10-01T00:00:00Z",
-          "vulnerabilities": [{
-            "package": { "ecosystem": "maven", "name": "a:b" },
-            "vulnerable_version_range": "< 2.0", "first_patched_version": "2.0"
-          }]
         }]
         """
 
@@ -63,15 +56,15 @@ class GhCliTest : StringSpec() {
             listOf(AffectedPackage("io.jsonwebtoken:jjwt-impl", "<= 0.13.0", null)),
             reviewed = true,
           ),
-          Advisory(
-            "GHSA-642r-3gj9-2pj5",
-            Severity.HIGH,
-            "Duplicate",
-            "https://x",
-            listOf(AffectedPackage("a:b", "< 2.0", "2.0")),
-            withdrawn = true,
-          ),
         )
+    }
+
+    "leaves out advisories that were withdrawn" {
+      val json = """{ "ghsa_id": "GHSA-1", "withdrawn_at": "2026-10-01T00:00:00Z", "vulnerabilities": [] }"""
+
+      GhCli { ok("[$json]") }.databaseAdvisories(listOf(LIBRARY)) shouldBe emptyList()
+      GhCli { ok("[$json]") }.projectAdvisories("x/y") shouldBe emptyList()
+      GhCli { ok(json) }.databaseAdvisory("GHSA-1") shouldBe null
     }
 
     "reads a project's advisories" {
@@ -152,16 +145,14 @@ class GhCliTest : StringSpec() {
           // Pages that weren't joined into one reply
           GhResult(0, """[{"ghsa_id": "GHSA-1"}][{"ghsa_id": "GHSA-2"}]""", "") to "couldn't be read",
         )
-      failures.forEach { (result, expected) ->
-        withClue(result) {
-          shouldThrow<IncompleteCheckException> { GhCli { result }.projectAdvisories("x/y") }.message!!.run {
-            this shouldContain "repos/x/y/security-advisories"
-            this shouldContain expected
-          }
-          shouldThrow<IncompleteCheckException> {
-            GhCli { result }.databaseAdvisories(listOf(LIBRARY))
-          }.message shouldContain expected
+      failures.forAll { (result, expected) ->
+        shouldThrow<IncompleteCheckException> { GhCli { result }.projectAdvisories("x/y") }.message!!.run {
+          this shouldContain "repos/x/y/security-advisories"
+          this shouldContain expected
         }
+        shouldThrow<IncompleteCheckException> {
+          GhCli { result }.databaseAdvisories(listOf(LIBRARY))
+        }.message shouldContain expected
       }
       shouldThrow<IncompleteCheckException> {
         GhCli { GhResult(1, "", "gh: Server Error (HTTP 500)") }.databaseAdvisory("GHSA-1")

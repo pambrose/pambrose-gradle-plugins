@@ -39,8 +39,15 @@ internal class AdvisoryCheck(
   /** Checks the libraries [shipped], each with the projects that ship it. */
   fun run(shipped: Map<Library, Set<String>>): CheckResult {
     val sources = sources(shipped.keys)
-    val inDatabase = databaseFindings(shipped.keys)
-    val listings = concurrently(sources.values.flatten().distinct()) { github.projectAdvisories(it) }
+    val asked = shipped.keys.flatMap { it.identities }.toSet()
+    val publishers = sources.values.flatten().distinct()
+    // The database takes its own calls one after another, so the repositories are asked meanwhile
+    val answers =
+      concurrently(
+        listOf({ github.databaseAdvisories(asked) }) + publishers.map { { github.projectAdvisories(it) } },
+      )
+    val inDatabase = databaseFindings(shipped.keys, answers.first())
+    val listings = publishers.zip(answers.drop(1)).toMap()
     val inProjects =
       sources.flatMap { (library, repositories) ->
         repositories.flatMap { repository ->
@@ -82,19 +89,18 @@ internal class AdvisoryCheck(
   }
 
   // GitHub has already compared the versions, so an advisory it returns always applies to something
-  private fun databaseFindings(libraries: Set<Library>): List<Finding> =
-    github.databaseAdvisories(libraries + libraries.mapNotNull { it.multiplatform })
-      .filterNot { it.withdrawn }
-      .flatMap { advisory ->
-        val named = libraries.filter { advisory.covers(it) }
-        if (named.isEmpty())
-          throw IncompleteCheckException(
-            "GitHub returned ${advisory.id}, which names none of the libraries asked about",
-          )
-        named.mapNotNull { find(it, advisory) }.ifEmpty {
-          named.map { Finding(it, advisory, fixedIn(it, advisory.packages), RANGE_UNREAD) }
-        }
+  private fun databaseFindings(
+    libraries: Set<Library>,
+    advisories: List<Advisory>,
+  ): List<Finding> =
+    advisories.flatMap { advisory ->
+      val named = libraries.filter { advisory.covers(it) }
+      if (named.isEmpty())
+        throw IncompleteCheckException("GitHub returned ${advisory.id}, which names none of the libraries asked about")
+      named.mapNotNull { find(it, advisory) }.ifEmpty {
+        named.map { Finding(it, advisory, fixedIn(it, advisory.packages), RANGE_UNREAD) }
       }
+    }
 
   /** What [advisory] says about [library], or null when it certainly doesn't apply. */
   private fun find(
@@ -102,7 +108,6 @@ internal class AdvisoryCheck(
     advisory: Advisory,
     repository: String? = null,
   ): Finding? {
-    if (advisory.withdrawn) return null
     val applying =
       advisory.packages.mapNotNull { affected ->
         val name = names(affected.name, library, repository)
@@ -130,9 +135,9 @@ internal class AdvisoryCheck(
   ): List<Finding> {
     val known = inDatabase.map { it.key }.toSet()
     val unknown = inProjects.filter { it.key !in known }.map { it.advisory.id }.distinct()
-    val entries = concurrently(unknown) { github.databaseAdvisory(it) }
+    val entries = unknown.zip(concurrently(unknown.map { { github.databaseAdvisory(it) } })).toMap()
     return inProjects.mapNotNull { finding ->
-      val entry = entries[finding.advisory.id]?.takeUnless { it.withdrawn }
+      val entry = entries[finding.advisory.id]
       when {
         finding.key in known || entry == null -> finding
         entry.reviewed && entry.covers(finding.library) && find(finding.library, entry) == null -> null
@@ -182,14 +187,11 @@ internal class AdvisoryCheck(
       packages.firstNotNullOfOrNull { fixedVersion(library.version, it.patched) }
         ?: packages.firstNotNullOfOrNull { affected -> affected.patched?.trim()?.takeIf { it.any(Char::isDigit) } }
 
-    fun <K, V> concurrently(
-      keys: List<K>,
-      call: (K) -> V,
-    ): Map<K, V> {
+    /** What each of [calls] returns, in the same order. */
+    fun <T> concurrently(calls: List<() -> T>): List<T> {
       val pool = Executors.newFixedThreadPool(CALLS_AT_ONCE)
       try {
-        val results = keys.map { key -> key to pool.submit(Callable { call(key) }) }
-        return results.associate { (key, result) -> key to result.get() }
+        return calls.map { pool.submit(Callable(it)) }.map { it.get() }
       } catch (e: ExecutionException) {
         throw e.cause ?: e
       } finally {
