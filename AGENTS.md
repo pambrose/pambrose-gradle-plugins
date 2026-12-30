@@ -76,6 +76,20 @@ that exposes these as Kotlin constants. To add another such version:
 3. Add a `const val` to the `generateBuildConfig` task's generated file in `build.gradle.kts`.
 4. Reference it from the plugin as `BuildConfig.<NAME>`.
 
+## Branches
+
+Pull requests go to `develop`, never `master`: open them with `gh pr create --base develop`, since GitHub offers
+`master`, the default branch, as the base. Branch from, plan against, and rebase onto `origin/develop`. `master` holds
+the last release, which GitHub shows visitors and whose KDocs GitHub Pages serves. Only `make release` moves it,
+fast-forwarding it to the release commit on `develop` (`make release-promote`), so never squash, merge, or rebase
+`develop` into it, which would leave the two histories apart. The `Base Branch` workflow fails a pull request into
+`master` from any branch but a `hotfix/` one, and `master`'s branch protection requires it. Both branches' protection
+requires the CI checks, strictly, so a pull request goes behind when its base moves.
+
+A fix the last release can't wait for goes to `master` from a `hotfix/` branch (see Hotfixes). `master` is then merged
+into `develop`, so `develop` again holds everything `master` does and the next release can fast-forward it.
+`make release-check` fails a release that couldn't.
+
 ## Dependency Updates
 
 `.github/dependabot.yml` opens weekly PRs for the version catalog and GitHub Actions, grouping minor and
@@ -86,17 +100,23 @@ or Kotlin still needs by hand: the `llms.txt` Tech Stack, the hardcoded `kotlin(
 test fixtures, and the CHANGELOG/RELEASE_NOTES entries. The Gradle wrapper is excluded from Dependabot;
 bump `gradle-wrapper` in `libs.versions.toml` and run `make upgrade-wrapper`.
 
+Version updates go to `develop` (`target-branch`), but security updates always open against `master`, whatever the
+config says: retarget each with `gh pr edit <number> --base develop`. Dependabot reads the config from `master`, so a
+change to it takes effect at the next release.
+
 ## CI
 
-Each workflow in `.github/workflows/` runs on pushes and pull requests to `master`:
+Each workflow in `.github/workflows/` runs on pull requests to `develop` and `master`, and all but `base-branch.yml` on
+pushes to them:
 
-| Workflow     | Purpose                                                                                      |
-|--------------|----------------------------------------------------------------------------------------------|
-| `tests.yml`  | Runs `./gradlew test` on JDK 17                                                              |
-| `zizmor.yml` | Audits the workflows and `dependabot.yml` with zizmor; findings go to the Security tab and do not fail the job |
-| `dokka.yml`  | Builds the KDoc HTML and, on pushes to `master`, deploys it to GitHub Pages                  |
+| Workflow          | Purpose                                                                                 |
+|-------------------|-----------------------------------------------------------------------------------------|
+| `tests.yml`       | Runs `./gradlew test` on JDK 17                                                         |
+| `zizmor.yml`      | Audits the workflows and `dependabot.yml` with zizmor; findings go to the Security tab and do not fail the job |
+| `dokka.yml`       | Builds the KDoc HTML and, on pushes to `master`, deploys it to GitHub Pages             |
+| `base-branch.yml` | Fails a pull request into `master` from any branch but a `hotfix/` one                  |
 
-`make ci` runs the same checks locally: zizmor, then `./gradlew clean test dokkaGeneratePublicationHtml`.
+`make ci` runs the first three's checks locally: zizmor, then `./gradlew clean test dokkaGeneratePublicationHtml`.
 Unlike the workflow, it fails on zizmor findings.
 
 Keep `make zizmor` free of findings when editing workflows. It runs offline unless `GH_TOKEN` is set, while
@@ -129,21 +149,23 @@ removed in 1.1.3 after drifting out of date twice.
 Every publish releases both artifacts, at the same version. When adding a module that is published, add its artifact to
 `MAVEN_ARTIFACTS` in the Makefile.
 
-`make release` cuts the release once the bump commit is on `master` and its CI has passed. It runs
+`make release` cuts the release once the bump commit is on `develop` and its CI has passed. It runs
 `make release-check`, a clean build, and the tests, then asks before running `make publish-maven-central`. After the
-publish, `make release-tag` tags HEAD with the version as a lightweight tag and pushes the tag. `make release` does not
-create the GitHub release. It ends by printing the `gh release create` command and the `**Full Changelog**` link for it.
+publish, `make release-tag` tags HEAD with the version as a lightweight tag and pushes the tag, and
+`make release-promote` fast-forwards `master` to it, which deploys the KDocs. `make release` does not create the GitHub
+release. It ends by printing the `gh release create` command and the `**Full Changelog**` link for it.
 
 `make release-check` publishes nothing. It fails unless all of these hold:
 
-- the checkout is a clean `master` that matches `origin/master`
+- the checkout is a clean `develop` that matches `origin/develop`, and `master` can fast-forward to it
 - the version is final, and neither artifact has it on Maven Central yet
 - CHANGELOG.md and RELEASE_NOTES.md have dated sections for the version, and CHANGELOG.md has its compare link
 - the files steps 2–3 bump name the version and no longer name the previous version where those steps bump it
 - any existing tag for the version is on HEAD
 - every CI check for HEAD passed, including each job in `RELEASE_REQUIRED_JOBS`
 
-When renaming a workflow job, update `RELEASE_REQUIRED_JOBS` in the Makefile. When adding a file to steps 2–3,
+When renaming a workflow job, update `RELEASE_REQUIRED_JOBS` in the Makefile and the required checks in both branches'
+protection. When adding a file to steps 2–3,
 update `RELEASE_VERSION_FILES`.
 
 `make publish-maven-central` (or `make publish-snapshot` for a `-SNAPSHOT`) signs with the GPG key that
@@ -154,3 +176,27 @@ one Gradle command as `ORG_GRADLE_PROJECT_*` variables. Before that, `_check-gpg
 fail with an error that names any missing entry and prints no secret. Keep the credentials in the keychain: do not add
 them to `gradle.properties`, `~/.gradle/gradle.properties`, or the build script. README.md's "Publishing to Maven
 Central" section has the commands that create the keychain entries.
+
+### Hotfixes
+
+A fix the last release can't wait for goes to `master`, since `develop` holds work the release doesn't have:
+
+1. Branch from `master` with a `hotfix/` name (`git switch --no-track -c hotfix/<name> origin/master`), the only
+   branches the `Base Branch` check lets into `master`. Make the fix and the version bump there, and open its pull
+   request with `gh pr create --base master`.
+2. Once it's merged, run `make release RELEASE_BRANCH=master` from an up-to-date `master` checkout.
+   `make release-promote` then has nothing to push.
+3. Merge `master` into `develop`, through a branch of `develop`:
+
+   ```bash
+   git fetch origin
+   git switch --no-track -c merge-master-into-develop origin/develop
+   git merge --no-ff origin/master
+   git push -u origin merge-master-into-develop
+   gh pr create --base develop
+   ```
+
+   Where the changelogs conflict, keep `develop`'s `Unreleased` section above the hotfix's. Once the checks pass, merge
+   it with a merge commit, never a squash: `gh pr merge <number> --merge`. Don't open the pull request from `master`
+   itself: it's behind `develop`, so it can't merge, and GitHub's **Update branch** button would merge `develop` into
+   `master`.

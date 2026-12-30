@@ -2,9 +2,9 @@ name: Tests
 
 on:
   push:
-    branches: [ master ]
+    branches: [ develop, master ]
   pull_request:
-    branches: [ master ]
+    branches: [ develop, master ]
 
 permissions: { }
 
@@ -29,7 +29,11 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      # Saves the Gradle cache on develop and master only, where pull requests can restore it from. The action's default
+      # is the default branch alone, but master moves only at a release, so its cache would be as old as the last one.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/develop' && github.ref != 'refs/heads/master' }}
 
       - name: Run tests
         run: ./gradlew test

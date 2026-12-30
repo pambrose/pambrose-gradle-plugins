@@ -14,6 +14,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Upgraded Kotest to 6.3.0 and logback to 1.6.10 (#53).
 - The default `kotest-runner-junit5` and `logback-classic` versions that `TestingPlugin` injects now track the bumps above (6.3.0 and 1.6.10). Override with `pambroseTesting.kotestVersion` or `pambroseTesting.logbackVersion` to pin the previous values (6.2.7 and 1.6.8). Kotest 6.3.0 changes behavior that can make a test that passed on 6.2.x fail: concurrent specs and tests now run on multiple threads, `runInParallel` rethrows task failures it used to swallow, `afterSpec` runs even when `beforeSpec` fails, and several assertions are stricter. See the [Kotest 6.3.0 release notes](https://github.com/kotest/kotest/releases/tag/v6.3.0).
 - Bumped `gradle/actions/setup-gradle` to 6.5.0 in the Tests and Dokka workflows (#51), and `actions/upload-pages-artifact` to 5.0.1 in the Dokka workflow (#52).
+- Pull requests now go to a `develop` branch, and `master` holds the last release. `make release` cuts releases from `develop` and then fast-forwards `master` to the release with the new `make release-promote`, and `make release-check` refuses a release that `master` couldn't fast-forward to. A new Base Branch workflow fails a pull request into `master` unless its branch is a `hotfix/` one, and Dependabot's version updates go to `develop`.
 - `make release-check` refuses a version that either artifact already has on Maven Central, and `make release` names both before it publishes.
 
 ## [1.2.0] - 2026-12-15

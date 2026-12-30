@@ -1,6 +1,6 @@
 .PHONY: default help stop clean build tests tree refresh kdocs versions versions-all \
         publish-local publish-local-snapshot publish-snapshot publish-maven-central release release-check \
-        _confirm-release release-tag upgrade-wrapper zizmor ci \
+        _confirm-release release-tag release-promote upgrade-wrapper zizmor ci \
         _check-gpg-env _check-maven-central-env _require-version _require-gradle-version
 
 VERSION := $(shell sed -n 's/^version=\(.*\)/\1/p' gradle.properties)
@@ -23,8 +23,13 @@ MAVEN_CENTRAL_ENV = \
 	ORG_GRADLE_PROJECT_mavenCentralUsername="$$(security find-generic-password -a "maven-central" -s "maven-central-username" -w)" \
 	ORG_GRADLE_PROJECT_mavenCentralPassword="$$(security find-generic-password -a "maven-central" -s "maven-central-password" -w)"
 
-# `make release` publishes only from a clean, up-to-date checkout of this branch whose GitHub CI has passed.
-RELEASE_BRANCH ?= master
+# `make release` publishes only from a clean, up-to-date checkout of this branch whose GitHub CI has passed: develop,
+# where pull requests go, or master for a hotfix (AGENTS.md's Hotfixes).
+RELEASE_BRANCH ?= develop
+# The default branch, which holds the last release: GitHub shows it to visitors, dokka.yml deploys the KDocs from it, and
+# Dependabot reads its configuration there. make release fast-forwards it to the release (release-promote), and nothing
+# else moves it but a hotfix.
+RELEASED_BRANCH := master
 GITHUB_URL := https://github.com/pambrose/pambrose-gradle-plugins
 # The artifacts every publish releases to Maven Central, as com.pambrose:<artifact>, along with a plugin marker for each
 # com.pambrose.* plugin ID. release-check refuses a VERSION if the POM of any of them is already there.
@@ -103,9 +108,12 @@ release-check: _require-version _check-gpg-env _check-maven-central-env ## Fail 
 		|| { echo "ERROR: the working tree is dirty; commit or stash first" >&2; exit 1; }
 	@branch=$$(git rev-parse --abbrev-ref HEAD); [ "$$branch" = "$(RELEASE_BRANCH)" ] \
 		|| { echo "ERROR: releases are cut from $(RELEASE_BRANCH), not $$branch" >&2; exit 1; }
-	@git fetch -q origin $(RELEASE_BRANCH) \
+	@git fetch -q origin $(sort $(RELEASE_BRANCH) $(RELEASED_BRANCH)) \
 		&& [ "$$(git rev-parse HEAD)" = "$$(git rev-parse origin/$(RELEASE_BRANCH))" ] \
 		|| { echo "ERROR: HEAD is not origin/$(RELEASE_BRANCH); pull or push first" >&2; exit 1; }
+	@git merge-base --is-ancestor origin/$(RELEASED_BRANCH) HEAD \
+		|| { echo "ERROR: origin/$(RELEASED_BRANCH) has commits HEAD lacks, so it can't fast-forward to the release;" \
+			"merge it into $(RELEASE_BRANCH) first (AGENTS.md, Hotfixes)" >&2; exit 1; }
 	@grep -qE '^## \[$(VERSION)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$$' CHANGELOG.md \
 		|| { echo "ERROR: CHANGELOG.md has no dated '## [$(VERSION)] - YYYY-MM-DD' section (AGENTS.md, Releasing step 4)" >&2; exit 1; }
 	@grep -qE '^## v$(VERSION) — [0-9]{4}-[0-9]{2}-[0-9]{2}$$' RELEASE_NOTES.md \
@@ -159,19 +167,20 @@ _confirm-release:
 
 # Each step runs only if the one before it passed, so nothing is published until the checkout passes release-check, a
 # clean build, and the test suite. Once Maven Central has the release, release-tag tags HEAD and pushes the tag, which
-# the GitHub release then attaches to; creating that release is printed as the next step. The docs need no step of their
-# own: dokka.yml deployed them when the release commit reached master. After a partial release, finish with the
-# remaining targets: release-check refuses a version already published.
-release: ## Gate, build, test, and publish VERSION to Maven Central (asks first), then tag it
+# the GitHub release then attaches to; creating that release is printed as the next step. release-promote then
+# fast-forwards master to the release. The docs need no step of their own: dokka.yml deploys them when master moves.
+# After a partial release, finish with the remaining targets: release-check refuses a version already published.
+release: ## Gate, build, test, publish VERSION to Maven Central (asks first), tag it, and move master to it
 	$(MAKE) release-check
 	$(MAKE) build
 	$(MAKE) tests
 	@$(MAKE) --no-print-directory _confirm-release
 	$(MAKE) publish-maven-central
 	$(MAKE) release-tag
+	$(MAKE) release-promote
 	@prev=$$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null); \
 	echo; \
-	echo "Published $(VERSION) to Maven Central and pushed its tag."; \
+	echo "Published $(VERSION) to Maven Central, pushed its tag, and moved $(RELEASED_BRANCH) to it."; \
 	echo "Next: create the GitHub release (tag $(VERSION), title v$(VERSION)) with a summary that ends with"; \
 	echo "  **Full Changelog**: $(GITHUB_URL)/compare/$$prev...$(VERSION)"; \
 	echo "  gh release create $(VERSION) --verify-tag --title v$(VERSION) --notes-file <notes>"
@@ -188,6 +197,16 @@ release-tag: _require-version ## Tag HEAD as VERSION and push the tag (make rele
 	fi; \
 	git push --quiet origin "refs/tags/$(VERSION)" \
 		&& echo "Tagged $$(git rev-parse --short HEAD) as $(VERSION) and pushed the tag"
+
+# Fast-forwards master, the default branch GitHub shows visitors, to the release once it's published and tagged;
+# dokka.yml then deploys the release's KDocs. The push is never forced, so a master that moved since release-check is
+# refused, not overwritten. A hotfix, released from master, has nothing to push.
+release-promote: _require-version ## Fast-forward master to the release (make release runs it after tagging)
+	@tagged=$$(git rev-parse -q --verify "refs/tags/$(VERSION)^{commit}"); \
+	[ -n "$$tagged" ] && [ "$$tagged" = "$$(git rev-parse HEAD)" ] \
+		|| { echo "ERROR: HEAD isn't tagged $(VERSION); make release-tag tags it" >&2; exit 1; }; \
+	git push --quiet origin "HEAD:refs/heads/$(RELEASED_BRANCH)" \
+		&& echo "Fast-forwarded $(RELEASED_BRANCH) to $$(git rev-parse --short HEAD), the $(VERSION) release"
 
 # Gradle's documented upgrade procedure: the first run rewrites
 # gradle-wrapper.properties using the *old* wrapper jar; the second run

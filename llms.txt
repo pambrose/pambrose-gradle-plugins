@@ -48,17 +48,19 @@ Also available via Maven Local or version catalog (`libs.versions.toml`).
 - Test: `./gradlew test`
 - Publish locally: `./gradlew publishToMavenLocal`
 - Publish to Maven Central: `make publish-maven-central`, or `make publish-snapshot` for a `-SNAPSHOT`. Needs `GPG_SIGNING_KEY_ID` plus three macOS keychain entries: the signing passphrase (`gradle-signing-password`, account `gpg-signing`) and the Maven Central user token (`maven-central-username` and `maven-central-password`, account `maven-central`)
-- Release: `make release` runs `make release-check` (a clean, up-to-date `master` whose CI passed, the version bumps in place, the version not yet on Maven Central), then a clean build and the tests. It asks, publishes to Maven Central, and tags and pushes the release, then prints the `gh release create` command. `make release-check` alone publishes nothing
+- Release: `make release` runs `make release-check` (a clean, up-to-date `develop` whose CI passed, the version bumps in place, the version not yet on Maven Central), then a clean build and the tests. It asks, publishes to Maven Central, tags and pushes the release, and fast-forwards `master` to it, then prints the `gh release create` command. `make release-check` alone publishes nothing
 - Check dependency updates: `./gradlew dependencyUpdates` or `make versions` (lists only outdated dependencies, including the versions `TestingPlugin` injects); `make versions-all` prints the full report
 - Audit GitHub Actions workflows: `make zizmor` (requires the `zizmor` CLI)
 - Run the GitHub Actions checks locally: `make ci` (zizmor, then a clean `test` and Dokka build)
 
 ## CI
 
-GitHub Actions runs on pushes and pull requests to `master`: `tests.yml` runs the test suite, `zizmor.yml`
-audits the workflows and Dependabot config (findings go to the Security tab), and `dokka.yml` builds the KDoc
-HTML and deploys it to GitHub Pages from `master`. Actions are pinned to commit SHAs. Dependabot proposes
-weekly version catalog and GitHub Actions updates after a 7-day cooldown.
+Pull requests go to `develop`; `master` holds the last release and moves only when `make release` fast-forwards it.
+GitHub Actions runs on pushes and pull requests to both: `tests.yml` runs the test suite, `zizmor.yml` audits the
+workflows and Dependabot config (findings go to the Security tab), and `dokka.yml` builds the KDoc HTML and deploys it
+to GitHub Pages from `master`. `base-branch.yml` fails a pull request into `master` unless it's a hotfix. Actions are
+pinned to commit SHAs. Dependabot proposes weekly version catalog and GitHub Actions updates to `develop` after a 7-day
+cooldown.
 
 ## Project Structure
 
@@ -67,4 +69,4 @@ weekly version catalog and GitHub Actions updates after a 7-day cooldown.
 - `advisories/` -- The `com.pambrose.advisories` plugin, a module and artifact of its own
 - `build.gradle.kts` -- Build config and plugin registration
 - `gradle/libs.versions.toml` -- Version catalog
-- `.github/workflows/` -- GitHub Actions workflows (tests, zizmor, Dokka)
+- `.github/workflows/` -- GitHub Actions workflows (tests, zizmor, Dokka, base branch)
