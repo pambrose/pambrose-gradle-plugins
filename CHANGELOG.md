@@ -11,6 +11,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `com.pambrose:pambrose-advisories-plugin`, the artifact with that plugin. It is separate and has no dependencies, so applying the plugin doesn't change the Kotlin version of the build. Both artifacts are released together at the same version.
 
 ### Changed
+- Upgraded Kotest to 6.3.0 and logback to 1.6.10 (#53).
+- The default `kotest-runner-junit5` and `logback-classic` versions that `TestingPlugin` injects now track the bumps above (6.3.0 and 1.6.10). Override with `pambroseTesting.kotestVersion` or `pambroseTesting.logbackVersion` to pin the previous values (6.2.7 and 1.6.8). Kotest 6.3.0 changes behavior that can make a test that passed on 6.2.x fail: concurrent specs and tests now run on multiple threads, `runInParallel` rethrows task failures it used to swallow, `afterSpec` runs even when `beforeSpec` fails, and several assertions are stricter. See the [Kotest 6.3.0 release notes](https://github.com/kotest/kotest/releases/tag/v6.3.0).
+- Bumped `gradle/actions/setup-gradle` to 6.5.0 in the Tests and Dokka workflows (#51), and `actions/upload-pages-artifact` to 5.0.1 in the Dokka workflow (#52).
 - `make release-check` refuses a version that either artifact already has on Maven Central, and `make release` names both before it publishes.
 
 ## [1.2.0] - 2026-12-15
