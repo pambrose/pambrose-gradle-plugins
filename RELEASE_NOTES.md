@@ -23,6 +23,8 @@ projects to Kotest 6.3.0, which can make some tests that passed on 6.2.x fail.
 - Kotest bumped to 6.3.0 (was 6.2.7) and logback to 1.6.10 (was 1.6.8).
 - The workflows moved to `gradle/actions/setup-gradle` 6.5.0 (was 6.4.1) and
   `actions/upload-pages-artifact` 5.0.1 (was 5.0.0).
+- Pull requests now go to a `develop` branch, and `master` holds the last
+  release. `make release` fast-forwards `master` to each release.
 
 **Upgrade notes**
 
