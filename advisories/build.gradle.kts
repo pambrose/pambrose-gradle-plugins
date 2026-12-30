@@ -2,8 +2,8 @@ import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.SourcesJar
 
 // A module of its own, with no runtime dependencies, because every build that applies the plugin gets them on its build
-// classpath. The other plugins' artifact brings the Kotlin Gradle plugin, which would raise the Kotlin version of a build
-// that is behind it. The settings it shares with that artifact are in the root project's allprojects block.
+// classpath. The other plugins' artifact brings Kotlinter, which would raise the version of a build that is behind it.
+// The settings it shares with that artifact are in the root project's allprojects block.
 plugins {
   `kotlin-dsl`
   alias(libs.plugins.dokka)

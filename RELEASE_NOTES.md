@@ -7,8 +7,9 @@ see [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
-A new plugin and a dependency refresh. `com.pambrose.testing` moves consuming
-projects to Kotest 6.3.0, which can make some tests that passed on 6.2.x fail.
+A new plugin and a dependency refresh. The existing plugins no longer change a
+build's Kotlin version. `com.pambrose.testing` moves consuming projects to
+Kotest 6.3.0, which can make some tests that passed on 6.2.x fail.
 
 **Highlights**
 
@@ -18,8 +19,11 @@ projects to Kotest 6.3.0, which can make some tests that passed on 6.2.x fail.
   advisories each library's own repository publishes, because many of those
   never reach the database.
 - It comes in its own artifact, `com.pambrose:pambrose-advisories-plugin`,
-  which has no dependencies. Applying it doesn't change the Kotlin version of
-  the build, as the other plugins can.
+  which has no dependencies, so applying it doesn't change the version of
+  anything else in the build.
+- The existing plugins leave a build on the Kotlin version it asks for. Their
+  artifact depended on the Kotlin Gradle Plugin, which silently raised a build
+  behind it: on 1.2.0, a build that asked for Kotlin 2.4.21 got 2.5.0.
 - Kotest bumped to 6.3.0 (was 6.2.7) and logback to 1.6.10 (was 1.6.8).
 - The workflows moved to `gradle/actions/setup-gradle` 6.5.0 (was 6.4.1) and
   `actions/upload-pages-artifact` 5.0.1 (was 5.0.0).
@@ -30,6 +34,12 @@ projects to Kotest 6.3.0, which can make some tests that passed on 6.2.x fail.
 
 - The new plugin needs the GitHub CLI, `gh`, logged in or with a `GH_TOKEN`.
   Builds that don't apply it aren't affected by it.
+- A build that these plugins had raised to Kotlin 2.5.0 goes back to the
+  version it asks for. To stay on 2.5.0, ask for it.
+- If the root project loads these plugins and the modules apply `kotlin("jvm")`
+  without a version, that version came from this artifact. Add
+  `kotlin("jvm") version "..." apply false` to the root project's `plugins`
+  block.
 - Consuming projects that apply the Kotlin JVM plugin now get
   `kotest-runner-junit5` 6.3.0 by default. Set
   `pambroseTesting.kotestVersion = "6.2.7"` to keep the previous version.
