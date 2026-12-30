@@ -2,6 +2,7 @@ package com.pambrose.advisories
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.inspectors.forAll
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -158,6 +159,31 @@ class AdvisoryCheckTest : StringSpec() {
         "its library name couldn't be read"
       check(github(project = listOf(advisory("GHSA-1", null, "< 1"))), JACKSON).failing.shouldBeEmpty()
       check(github(project = listOf(advisory("GHSA-1", "x:y", "All"))), JACKSON).failing.shouldBeEmpty()
+    }
+
+    "an entry that is only a version doesn't reach back over the releases of another entry" {
+      fun affected(
+        version: String,
+        vararg entries: Pair<String, String>,
+      ): Boolean {
+        val library = JACKSON.copy(version = version)
+        val packages = entries.map { (range, patched) -> AffectedPackage(library.id, range, patched) }
+        return check(github(project = listOf(advisory("GHSA-1", null, "").copy(packages = packages))), library)
+          .failing.isNotEmpty()
+      }
+
+      // Vert.x's GHSA-2vhw-4xwj-r38v, which isn't about 4.x
+      val vertx = arrayOf(">= 5.0.0, <= 5.1.8" to "5.1.10", "5.2.0" to "5.2.1")
+      listOf("4.5.32", "5.1.10", "5.2.1").forAll { affected(it, *vertx) shouldBe false }
+      listOf("5.1.8", "5.2.0").forAll { affected(it, *vertx) shouldBe true }
+
+      // Netty's GHSA-p9jm-q85p-7mcp
+      val netty = arrayOf("4.1.135.Final" to "4.1.136.Final", "4.2.15.Final" to "4.2.16.Final")
+      listOf("4.1.136.Final", "4.2.16.Final").forAll { affected(it, *netty) shouldBe false }
+      listOf("4.1.134.Final", "4.2.14.Final").forAll { affected(it, *netty) shouldBe true }
+
+      // Its own fixed version, mistyped, isn't another entry
+      affected("2.21.0", "2.22.0" to "2.21.1") shouldBe true
     }
 
     "the database's word that a version is affected is taken when its range can't be read here" {

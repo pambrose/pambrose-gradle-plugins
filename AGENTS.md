@@ -42,9 +42,12 @@ It parses JSON with the Groovy that Gradle includes and calls GitHub through `gh
 | `AdvisoriesTask.kt`        | The `advisories` task: runs the check and prints the result                              |
 
 The check passes only when it was completed. Text that can't be read is `Answer.UNREADABLE`, not `NO`, and counts as
-applying. That includes a version with a qualifier `Version.kt` doesn't list, because `4.2-and-later` looks like one. The
-exception is a hyphenated name that isn't the library's, which is taken for another library's. A call that fails, a reply
-that isn't what it should be, or a library that isn't in the list throws `IncompleteCheckException`.
+applying. That includes a version with a qualifier `Version.kt` doesn't list, because `4.2-and-later` looks like one,
+and a range that is only a version, because maintainers write `3.0.0` for every release up to the fix. That one doesn't
+reach back over the releases that another of the advisory's entries is about. The exception is coordinates or a
+hyphenated name that aren't the library's, which are taken for another library's unless only the end of the group or a
+`-jvm` differs. A call that fails, a reply that isn't what it should be, or a library that isn't in the list throws
+`IncompleteCheckException`.
 
 The tests don't call GitHub. The unit tests use a MockK `GitHub`, and the functional ones a script in place of `gh`, which
 the `advisories.gh` Gradle property names.

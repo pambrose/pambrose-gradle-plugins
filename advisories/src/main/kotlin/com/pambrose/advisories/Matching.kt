@@ -35,6 +35,22 @@ internal fun affects(
   }
 }
 
+/**
+ * Whether [entry] gives only a version for its range, and another of [entries], an advisory's entries for one library,
+ * is about [version] or later releases. How far back such a range goes is a guess, but not over those releases.
+ */
+internal fun isLeftToAnother(
+  version: String,
+  entry: AffectedPackage,
+  entries: List<AffectedPackage>,
+): Boolean {
+  val mine = Version.parse(version) ?: return false
+  val named = Version.parseWhole(entry.range.orEmpty().trim()) ?: return false
+  return (entries - entry).flatMap { listOfNotNull(it.range, it.patched) }
+    .flatMap { Version.mentionedIn(it) }
+    .any { (it.compare(named) ?: 0) < 0 && (mine.compare(it) ?: 1) <= 0 }
+}
+
 /** The lowest version in [patched] above [version], as it is written there. */
 internal fun fixedVersion(
   version: String,
@@ -62,11 +78,26 @@ internal fun names(
     when {
       ours.any { it.equals(name, ignoreCase = true) } -> Answer.YES
       name.equals(repository?.substringAfter('/'), ignoreCase = true) -> Answer.UNREADABLE
+      isNearly(name, library) -> Answer.UNREADABLE
       OTHER_LIBRARY.matches(name) -> Answer.NO
       else -> Answer.UNREADABLE
     }
   }
 }
+
+// Whether this is the library's name but for a -jvm, or for the end of either group. Jetty has published
+// org.eclipse.jetty.server:jetty-server for org.eclipse.jetty:jetty-server.
+private fun isNearly(
+  text: String,
+  library: Library,
+): Boolean {
+  val name = text.substringAfter(':').removeSuffix("-jvm")
+  val group = text.substringBefore(':', missingDelimiterValue = library.group)
+  return name.equals(library.name.removeSuffix("-jvm"), ignoreCase = true) &&
+    (group.isWithin(library.group) || library.group.isWithin(group))
+}
+
+private fun String.isWithin(group: String) = "$this.".startsWith("$group.", ignoreCase = true)
 
 // Coordinates, or a hyphenated name such as netty-codec. A word like Netty may mean the whole project
 private val OTHER_LIBRARY = Regex("""[\w.-]+:[\w.-]+|\w+(-\w+)+""")
@@ -98,7 +129,8 @@ private class Bounds(private val bounds: List<Bound>) {
   fun includes(version: Version): Answer = bounds.minOfOrNull { it.admits(version) } ?: Answer.YES
 }
 
-private val BOUND = Regex("""(<=|>=|<|>|=)?\s*(\S+)""")
+// A version with no sign isn't one, because maintainers write 3.0.0 for every release up to the fix
+private val BOUND = Regex("""(<=|>=|<|>|=)\s*(\S+)""")
 private val INTERVAL = Regex("""([\[(])\s*([^\s,\[\]()]*)\s*,\s*([^\s,\[\]()]*)\s*([])])""")
 private val INTERVALS = Regex("""$INTERVAL(\s*[,U]\s*$INTERVAL)*""")
 

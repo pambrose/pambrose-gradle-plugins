@@ -87,8 +87,9 @@ plugins {
 ```
 
 It checks every library, direct or transitive, in the runtime classpath of each JVM module, and in that of each
-multiplatform module's JVM target. It looks in GitHub's advisory database and in the advisories each library's own
-repository publishes, because many of those never reach the database.
+multiplatform module's JVM target, at the version Gradle resolves. It doesn't check npm packages, such as those a
+Kotlin/JS target brings. It looks in GitHub's advisory database and in the advisories each library's own repository
+publishes, because many of those never reach the database.
 
 It calls GitHub through [`gh`](https://cli.github.com), which must be installed and logged in. In GitHub Actions, give
 the step a `GH_TOKEN`.

@@ -108,12 +108,14 @@ internal class AdvisoryCheck(
     advisory: Advisory,
     repository: String? = null,
   ): Finding? {
+    val entries = advisory.packages.filter { names(it.name, library) == Answer.YES }
     val applying =
       advisory.packages.mapNotNull { affected ->
         val name = names(affected.name, library, repository)
         val version = affects(library.version, affected.range, affected.patched)
         when {
           name == Answer.NO || version == Answer.NO -> null
+          isLeftToAnother(library.version, affected, entries) -> null
           name == Answer.UNREADABLE -> affected to NAME_UNREAD
           version == Answer.UNREADABLE -> affected to RANGE_UNREAD
           else -> affected to null
