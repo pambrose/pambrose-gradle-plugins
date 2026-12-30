@@ -79,9 +79,9 @@ that exposes these as Kotlin constants. To add another such version:
 ### The Kotlin Gradle Plugin
 
 **Don't make the Kotlin Gradle Plugin a dependency of the root artifact.** None of the plugins use it, and it would raise
-the Kotlin version of every build that applies one of them and is behind it. `ArtifactTest` checks the POM. The functional
-tests get it through `functionalTestPlugins` in `build.gradle.kts`, because TestKit loads the plugins under test where
-Kotlinter can't see the Kotlin plugin that a test's build applies.
+the Kotlin version of every build that applies one of them and is behind it. `ArtifactTest` checks the dependencies the
+artifact is published with. The functional tests get it through `functionalTestPlugins` in `build.gradle.kts`, because
+TestKit loads the plugins under test where Kotlinter can't see the Kotlin plugin that a test's build applies.
 
 ## Branches
 
