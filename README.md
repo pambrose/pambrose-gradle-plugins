@@ -143,10 +143,10 @@ In your **build.gradle.kts**, apply the desired plugins:
 
 ```kotlin
 plugins {
-  id("com.pambrose.envvar") version "1.2.0"
-  id("com.pambrose.kotlinter") version "1.2.0"
-  id("com.pambrose.publishing") version "1.2.0"
-  id("com.pambrose.testing") version "1.2.0"
+  id("com.pambrose.envvar") version "1.3.0"
+  id("com.pambrose.kotlinter") version "1.3.0"
+  id("com.pambrose.publishing") version "1.3.0"
+  id("com.pambrose.testing") version "1.3.0"
 }
 ```
 
@@ -175,10 +175,10 @@ In your **build.gradle.kts**:
 
 ```kotlin
 plugins {
-  id("com.pambrose.envvar") version "1.2.0"
-  id("com.pambrose.kotlinter") version "1.2.0"
-  id("com.pambrose.publishing") version "1.2.0"
-  id("com.pambrose.testing") version "1.2.0"
+  id("com.pambrose.envvar") version "1.3.0"
+  id("com.pambrose.kotlinter") version "1.3.0"
+  id("com.pambrose.publishing") version "1.3.0"
+  id("com.pambrose.testing") version "1.3.0"
 }
 ```
 
@@ -192,7 +192,7 @@ In your **gradle/libs.versions.toml**, define the version and plugin aliases:
 ```toml
 [versions]
 pambrose-advisories = "1.3.0"
-pambrose-plugins = "1.2.0"
+pambrose-plugins = "1.3.0"
 
 [plugins]
 pambrose-advisories = { id = "com.pambrose.advisories", version.ref = "pambrose-advisories" }
@@ -230,10 +230,10 @@ Use `apply false` to resolve the plugin version without applying the plugin to t
 
 ```kotlin
 plugins {
-  id("com.pambrose.envvar") version "1.2.0" apply false
-  id("com.pambrose.kotlinter") version "1.2.0" apply false
-  id("com.pambrose.publishing") version "1.2.0" apply false
-  id("com.pambrose.testing") version "1.2.0" apply false
+  id("com.pambrose.envvar") version "1.3.0" apply false
+  id("com.pambrose.kotlinter") version "1.3.0" apply false
+  id("com.pambrose.publishing") version "1.3.0" apply false
+  id("com.pambrose.testing") version "1.3.0" apply false
 }
 ```
 
